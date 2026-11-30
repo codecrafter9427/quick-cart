@@ -463,7 +463,7 @@ class ApiClient(
                 }
                 throw ApiException(code, "http_error", friendlyHttpMessage(code, text))
             }
-            if (text.isBlank()) JSONArray()
+            return if (text.isBlank()) JSONArray()
             else if (text.trimStart().startsWith("[")) JSONArray(text)
             else JSONArray()
         } finally {

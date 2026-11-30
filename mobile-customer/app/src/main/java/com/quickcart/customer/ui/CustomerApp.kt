@@ -1,5 +1,6 @@
 package com.quickcart.customer.ui
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -232,7 +233,7 @@ fun CustomerApp(api: ApiClient, tokenStore: TokenStore, searchHistory: SearchHis
 }
 
 @Composable
-private fun navItem(
+private fun RowScope.navItem(
     navController: androidx.navigation.NavHostController,
     route: String,
     label: String,
