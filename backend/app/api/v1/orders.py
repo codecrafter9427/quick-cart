@@ -61,6 +61,9 @@ def _order_out(order: Order, *, customer_name: str | None = None) -> OrderOut:
         cancelled_at=order.cancelled_at,
         customer_name=customer_name,
         order_number=order.order_number,
+        is_gift=order.is_gift,
+        gift_recipient_name=order.gift_recipient_name,
+        gift_message=order.gift_message,
         items=[
             OrderItemOut(
                 id=i.id,
@@ -126,6 +129,11 @@ def place_order(
         coupon_code=body.coupon_code,
         delivery_instructions=body.delivery_instructions,
         store_id=body.store_id,
+        slot_start=body.slot_start,
+        slot_end=body.slot_end,
+        is_gift=body.is_gift,
+        gift_recipient_name=body.gift_recipient_name,
+        gift_message=body.gift_message,
     )
     order = (
         db.query(Order)

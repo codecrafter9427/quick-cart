@@ -13,6 +13,7 @@ from app.api.v1 import (
     catalog,
     coupons,
     delivery,
+    experience,
     me,
     orders,
     picker,
@@ -23,6 +24,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(me.router)
+api_router.include_router(experience.router)
 api_router.include_router(catalog.router)
 api_router.include_router(search.router)
 api_router.include_router(addresses.router)

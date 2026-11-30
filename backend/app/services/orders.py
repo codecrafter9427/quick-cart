@@ -29,7 +29,7 @@ from app.services.audit import record_audit
 from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES, assert_cancellable
 from app.services.cart import build_cart_snapshot, clear_cart, get_or_create_cart
 from app.services.inventory import decrement_for_order, restore_for_cancel
-from app.services.pricing import compute_breakdown, lock_coupon_for_redemption, validate_coupon
+from app.services.pricing import compute_breakdown, lock_coupon_for_redemption, money, validate_coupon
 from app.services.refunds import refund_payment
 
 
@@ -71,6 +71,11 @@ def create_order(
     delivery_instructions: str | None,
     store_id: uuid.UUID | None,
     settings: Settings | None = None,
+    slot_start: datetime | None = None,
+    slot_end: datetime | None = None,
+    is_gift: bool = False,
+    gift_recipient_name: str | None = None,
+    gift_message: str | None = None,
 ) -> Order:
     s = settings or get_settings()
     key = idempotency_key.strip()
@@ -93,8 +98,9 @@ def create_order(
     if not addr.is_serviceable:
         raise http_error(status.HTTP_400_BAD_REQUEST, "address_not_serviceable", "Address is not serviceable")
 
-    if payment_method not in (PaymentMethod.COD.value, PaymentMethod.SIMULATED_ONLINE.value):
-        raise http_error(status.HTTP_400_BAD_REQUEST, "invalid_payment_method", "Payment method must be cod or simulated_online")
+    allowed_methods = (PaymentMethod.COD.value, PaymentMethod.SIMULATED_ONLINE.value, PaymentMethod.WALLET.value)
+    if payment_method not in allowed_methods:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "invalid_payment_method", "Payment method must be cod, simulated_online, or wallet")
 
     cart = get_or_create_cart(db, user_id, None)
     quantities = {item.product_id: item.quantity for item in cart.items if item.quantity > 0}
@@ -145,6 +151,9 @@ def create_order(
         if coupon is not None:
             coupon = lock_coupon_for_redemption(db, coupon)
             coupon_id = coupon.id
+    from app.services.experience import membership_discount
+
+    discount = min(money(discount + membership_discount(db, user_id, subtotal)), money(subtotal))
 
     breakdown = compute_breakdown(subtotal, discount)
 
@@ -168,9 +177,14 @@ def create_order(
                 f"Insufficient stock for {line.product_name}",
             )
 
+    if slot_start is not None and slot_end is not None:
+        from app.services.experience import assert_slot_capacity
+
+        assert_slot_capacity(db, store_id=cart.store_id, slot_start=slot_start, slot_end=slot_end)
+
     order_status = OrderStatus.PLACED.value
     pay_status = PaymentStatus.PENDING.value
-    if payment_method == PaymentMethod.SIMULATED_ONLINE.value:
+    if payment_method in (PaymentMethod.SIMULATED_ONLINE.value, PaymentMethod.WALLET.value):
         pay_status = PaymentStatus.CAPTURED.value
         order_status = OrderStatus.CONFIRMED.value
 
@@ -188,6 +202,11 @@ def create_order(
         delivery_instructions=delivery_instructions,
         idempotency_key=key,
         placed_at=datetime.now(timezone.utc),
+        slot_start=slot_start,
+        slot_end=slot_end,
+        is_gift=is_gift,
+        gift_recipient_name=gift_recipient_name,
+        gift_message=gift_message,
     )
     db.add(order)
     db.flush()
@@ -225,14 +244,19 @@ def create_order(
             actor_user_id=user_id,
         )
 
+    if payment_method == PaymentMethod.WALLET.value:
+        from app.services.experience import debit_wallet
+
+        debit_wallet(db, user_id=user_id, amount=breakdown.total, entry_type="debit", order_id=order.id)
+
     db.add(
         Payment(
             order_id=order.id,
             method=payment_method,
             status=pay_status,
             amount=breakdown.total,
-            provider="demo_pay",
-            provider_ref=f"demo-{order.id.hex[:12]}" if payment_method == PaymentMethod.SIMULATED_ONLINE.value else None,
+            provider="demo_pay" if payment_method != PaymentMethod.WALLET.value else "wallet",
+            provider_ref=f"demo-{order.id.hex[:12]}" if payment_method != PaymentMethod.COD.value else None,
         )
     )
 

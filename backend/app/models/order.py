@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -53,6 +53,9 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     order_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
     slot_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     slot_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_gift: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    gift_recipient_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    gift_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     payment: Mapped["Payment | None"] = relationship(back_populates="order", uselist=False)

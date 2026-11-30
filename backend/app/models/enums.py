@@ -36,6 +36,7 @@ class OrderStatus(str, enum.Enum):
 class PaymentMethod(str, enum.Enum):
     COD = "cod"
     SIMULATED_ONLINE = "simulated_online"
+    WALLET = "wallet"
 
 
 class PaymentStatus(str, enum.Enum):

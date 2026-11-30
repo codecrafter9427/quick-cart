@@ -7,6 +7,21 @@ from app.models.cart import Cart, CartItem
 from app.models.catalog import Brand, Category, Product, ProductImage
 from app.models.coupon import Coupon, CouponRedemption
 from app.models.delivery import DeliveryAssignment, DeliveryTrackingEvent
+from app.models.experience import (
+    LoyaltyAccount,
+    LoyaltyEntry,
+    MembershipPlan,
+    NotificationPreference,
+    ProductReview,
+    ProductView,
+    ShoppingList,
+    ShoppingListItem,
+    SlotTemplate,
+    UserMembership,
+    WalletAccount,
+    WalletEntry,
+    WishlistItem,
+)
 from app.models.enums import (
     CouponDiscountType,
     DeliveryAssignmentStatus,
@@ -45,6 +60,19 @@ __all__ = [
     "IdempotencyRecord",
     "Inventory",
     "InventoryMovement",
+    "LoyaltyAccount",
+    "LoyaltyEntry",
+    "MembershipPlan",
+    "NotificationPreference",
+    "ProductReview",
+    "ProductView",
+    "ShoppingList",
+    "ShoppingListItem",
+    "SlotTemplate",
+    "UserMembership",
+    "WalletAccount",
+    "WalletEntry",
+    "WishlistItem",
     "Notification",
     "NotificationChannel",
     "Order",

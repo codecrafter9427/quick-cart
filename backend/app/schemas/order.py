@@ -46,6 +46,9 @@ class OrderOut(BaseModel):
     cancelled_at: datetime | None = None
     customer_name: str | None = None
     order_number: str | None = None
+    is_gift: bool = False
+    gift_recipient_name: str | None = None
+    gift_message: str | None = None
     items: list[OrderItemOut] = Field(default_factory=list)
     payment: PaymentOut | None = None
 
@@ -61,10 +64,15 @@ class ReorderOut(BaseModel):
 
 class OrderCreateBody(BaseModel):
     address_id: UUID
-    payment_method: str = Field(..., pattern="^(cod|simulated_online)$")
+    payment_method: str = Field(..., pattern="^(cod|simulated_online|wallet)$")
     coupon_code: str | None = None
     delivery_instructions: str | None = None
     store_id: UUID | None = None
+    slot_start: datetime | None = None
+    slot_end: datetime | None = None
+    is_gift: bool = False
+    gift_recipient_name: str | None = None
+    gift_message: str | None = None
 
 
 class OrderListResponse(BaseModel):

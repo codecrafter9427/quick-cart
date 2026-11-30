@@ -53,6 +53,12 @@ def refund_payment(
         actor_user_id=actor_user_id,
     )
     db.add(entry)
+    if payment.method == "wallet":
+        from app.models import Order
+        from app.services.experience import credit_wallet
+
+        owner = db.query(Order.user_id).filter(Order.id == payment.order_id).one()
+        credit_wallet(db, user_id=owner[0], amount=amount, entry_type="refund", order_id=payment.order_id)
     record_audit(
         db,
         actor_user_id=actor_user_id,

@@ -161,6 +161,11 @@ def get_product(
     if product is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "product_not_found", "Product not found")
 
+    from app.services.experience import record_product_view
+
+    record_product_view(db, user_id=_auth.user_id, product_id=product.id)
+    db.commit()
+
     store = resolve_browse_store(db, store_id)
     inv = (
         db.query(Inventory)

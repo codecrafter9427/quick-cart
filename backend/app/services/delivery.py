@@ -504,6 +504,9 @@ def partner_update_delivery_status(
             if payment.status == PaymentStatus.PENDING.value:
                 payment.status = PaymentStatus.CAPTURED.value
                 payment.provider_ref = payment.provider_ref or f"cod-{order.id.hex[:12]}"
+        from app.services.experience import earn_loyalty
+
+        earn_loyalty(db, order)
         if note:
             assignment.proof_note = note
         if proof_photo_url:
