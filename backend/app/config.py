@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     api_port: int = 8006
     cors_origins: str = "http://localhost:3006"
     ai_provider: str = "demo"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.2"
     demo_otp_code: str = "123456"
 
     min_order_amount: Decimal = Decimal("99")

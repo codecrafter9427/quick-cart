@@ -11,7 +11,9 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 | Admin web | Next.js 15 + Tailwind | **3006** |
 | Mobile | Kotlin + Jetpack Compose (customer + delivery apps) | M2–M3 |
 
-**Milestone 3 (current):** Order lifecycle FSM, admin assign/cancel, delivery partner APIs, simulated customer tracking. Partner earnings demo: flat ₹30 per completed delivery.
+**Milestone 4 (current):** `AIProvider` with offline `DemoAIProvider`, optional local Ollama, `/api/v1/ai/*` customer + admin + ops insights (draft replenishment requires confirmation; AI never mutates stock).
+
+**Milestone 3:** Order lifecycle FSM, admin assign/cancel, delivery partner APIs, simulated customer tracking. Partner earnings demo: flat ₹30 per completed delivery.
 
 **Milestone 2:** Catalog, search, addresses, cart with server-side pricing, coupons, transactional checkout/orders (idempotency, inventory lock), thin admin catalog APIs.
 

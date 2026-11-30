@@ -305,3 +305,23 @@ export function isPendingOrder(status: string): boolean {
   const s = status.toLowerCase();
   return !["delivered", "completed", "cancelled", "refunded"].includes(s);
 }
+
+/** POST /ai/* insight responses (M4). */
+export type AiInsightResponse = {
+  result: unknown;
+  explanation: string;
+  sources: unknown[];
+  requires_confirmation: boolean;
+};
+
+/** POST /api/v1/ai/{path} — path is e.g. `demand-insights` (no leading slash required). */
+export async function postAi(
+  path: string,
+  body?: unknown,
+): Promise<AiInsightResponse> {
+  const segment = path.replace(/^\/+/, "").replace(/^ai\//, "");
+  return apiFetch<AiInsightResponse>(`/ai/${segment}`, {
+    method: "POST",
+    body: JSON.stringify(body ?? {}),
+  });
+}

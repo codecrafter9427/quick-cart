@@ -6,16 +6,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.rate_limit import login_rate_limiter
+from app.services.rate_limit import ai_rate_limiter, login_rate_limiter
 
 
 @pytest.fixture(autouse=True)
 def _reset_login_rate_limiter() -> None:
     login_rate_limiter.reset()
     login_rate_limiter.max_calls = 10
+    ai_rate_limiter.reset()
+    ai_rate_limiter.max_calls = 30
     yield
     login_rate_limiter.reset()
     login_rate_limiter.max_calls = 10
+    ai_rate_limiter.reset()
+    ai_rate_limiter.max_calls = 30
 
 
 @pytest.fixture(scope="session")

@@ -47,6 +47,14 @@ def _find_product_with_stock(min_available: int = 5) -> tuple[str, Decimal]:
         raise AssertionError("no product with enough stock")
 
 
+def _qty_to_meet_min_order(price: Decimal, *, min_subtotal: Decimal = Decimal("99")) -> int:
+    """Quantity so price * qty meets server min order (avoid flaky cheap SKUs)."""
+    if price <= 0:
+        raise AssertionError("invalid product price")
+    qty = int((min_subtotal / price).to_integral_value(rounding="ROUND_UP"))
+    return max(qty, 1)
+
+
 def test_cart_recalculates_server_price(client: TestClient) -> None:
     token = _login_customer(client)
     _clear_cart(client, token)
@@ -113,7 +121,8 @@ def test_coupon_preview_on_cart(client: TestClient) -> None:
 def test_place_order_decrements_stock(client: TestClient) -> None:
     token = _login_customer(client)
     _clear_cart(client, token)
-    product_id, _ = _find_product_with_stock(min_available=10)
+    product_id, price = _find_product_with_stock(min_available=20)
+    qty = _qty_to_meet_min_order(price)
 
     with SessionLocal() as db:
         store = db.query(Store).filter(Store.is_active.is_(True)).first()
@@ -123,17 +132,9 @@ def test_place_order_decrements_stock(client: TestClient) -> None:
             .one()
         )
         qty_on_hand_before = inv_before.quantity_on_hand
+        assert qty_on_hand_before - inv_before.reserved_quantity >= qty
 
-    qty = 3
     client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
-    # bump subtotal if needed
-    sub = client.get("/api/v1/cart", headers=_auth(token)).json()["totals"]["subtotal"]
-    if Decimal(sub) < Decimal("99"):
-        client.put(
-            "/api/v1/cart/items",
-            headers=_auth(token),
-            json={"product_id": product_id, "quantity": max(qty, 6)},
-        )
 
     address_id = _get_default_address_id(client, token)
     key = f"pytest-order-{uuid.uuid4().hex}"
@@ -159,8 +160,9 @@ def test_place_order_decrements_stock(client: TestClient) -> None:
 def test_idempotency_returns_same_order(client: TestClient) -> None:
     token = _login_customer(client)
     _clear_cart(client, token)
-    product_id, _ = _find_product_with_stock(min_available=15)
-    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": 5})
+    product_id, price = _find_product_with_stock(min_available=20)
+    qty = _qty_to_meet_min_order(price)
+    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
     address_id = _get_default_address_id(client, token)
     key = f"pytest-idem-{uuid.uuid4().hex}"
 
@@ -183,8 +185,9 @@ def test_idempotency_returns_same_order(client: TestClient) -> None:
 def test_cancel_restores_stock(client: TestClient) -> None:
     token = _login_customer(client)
     _clear_cart(client, token)
-    product_id, _ = _find_product_with_stock(min_available=20)
-    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": 4})
+    product_id, price = _find_product_with_stock(min_available=25)
+    qty = _qty_to_meet_min_order(price)
+    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
     address_id = _get_default_address_id(client, token)
     key = f"pytest-cancel-{uuid.uuid4().hex}"
 

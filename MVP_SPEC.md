@@ -32,7 +32,7 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 | Delivery partner APIs | **M3** |
 | Admin order FSM / assign | **M3** |
 | Customer order tracking (simulated) | **M3** |
-| AI recommendations | Stubs (`AI_PROVIDER=demo`) |
+| AI recommendations & admin insights | **M4** (`AI_PROVIDER=demo` \| optional `ollama`) |
 
 ## M1 acceptance criteria
 
@@ -68,3 +68,25 @@ Partner payout (demo only): **₹30** flat per completed delivery (`GET /deliver
 - [x] `/delivery/*` partner APIs
 - [x] `GET /orders/{id}/tracking`
 - [x] Pytest `tests/test_m3_delivery.py`
+
+## M4 AI layer
+
+| Endpoint | Role | Notes |
+|----------|------|-------|
+| `POST /ai/recommendations` | any auth | Product picks from trending + cart context |
+| `POST /ai/shopping-assistant` | any auth | Q&A / ETA help (deterministic signals) |
+| `POST /ai/nl-search` | any auth | Maps query → filters / product ids |
+| `POST /ai/meal-suggestions` | any auth | Meal/cuisine → grocery list |
+| `POST /ai/demand-insights` | admin | Demand snapshot narration |
+| `POST /ai/sales-summary` | admin | Category revenue rollup |
+| `POST /ai/low-stock` | admin | Low-stock SKU explanations |
+| `POST /ai/product-performance` | admin | Sales rank insights |
+| `POST /ai/replenishment-draft` | admin | Draft lines only; `requires_confirmation: true` |
+| `POST /ai/delivery-workload` | admin, partner | Open assignments / in-flight orders |
+| `POST /ai/ops-bottlenecks` | admin, partner | Picking/packing pipeline friction |
+
+- [x] `AIProvider` + `DemoAIProvider` (offline default); optional `OllamaAIProvider` with demo fallback
+- [x] Deterministic math in `app/services/ai_signals.py`; AI narrates only
+- [x] Standard envelope: `{ result, explanation, sources, requires_confirmation }`
+- [x] AI rate limit via `enforce_ai_rate_limit`
+- [x] Pytest `tests/test_m4_ai.py`

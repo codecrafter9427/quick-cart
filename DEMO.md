@@ -83,3 +83,18 @@ Scripts: `backend/scripts/smoke_m2_order.py`, `backend/scripts/smoke_m3_delivery
 **Seed:** includes a `packed` order (no assignment). Re-run `python seed.py` — if admin already exists, `ensure_m3_demo_order` still adds a packed order when missing.
 
 **Earnings demo:** ₹30 flat per completed delivery — see `GET /api/v1/delivery/earnings`.
+
+## M4 AI (any auth token unless noted)
+
+| Step | Request | Expected |
+|------|---------|----------|
+| Recommendations | `POST /api/v1/ai/recommendations` `{}` | `200`, `result.products` from seed, `requires_confirmation: false` |
+| Shopping help | `POST /api/v1/ai/shopping-assistant` `{ "message": "What is delivery ETA?" }` | `200`, `result.answer` mentions minutes |
+| NL search | `POST /api/v1/ai/nl-search` `{ "query": "milk" }` | `200`, `result.filters` and/or `product_ids` |
+| Meal ideas | `POST /api/v1/ai/meal-suggestions` `{ "meal_or_cuisine": "breakfast" }` | `200`, grocery `products` list |
+| Demand (admin) | `POST /api/v1/ai/demand-insights` | `200`, demand stats in `result` |
+| Replenishment draft (admin) | `POST /api/v1/ai/replenishment-draft` | `200`, `requires_confirmation: true`, no stock change |
+
+Optional: set `AI_PROVIDER=ollama` with local Ollama — explanations may use the model; structured facts stay deterministic with demo fallback.
+
+Admin web: http://localhost:3006/ai — Run insight panels against live API.

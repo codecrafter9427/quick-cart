@@ -91,3 +91,40 @@ def require_role(*allowed_roles: str):
         return auth
 
     return _dep
+
+
+async def enforce_ai_rate_limit(
+    auth: AuthContext = Depends(get_auth_context),
+    settings: Settings = Depends(get_current_settings),
+) -> AuthContext:
+    """In-memory AI rate limit per user (single-process)."""
+    from app.services.rate_limit import ai_rate_limiter
+
+    ai_rate_limiter.max_calls = max(1, settings.ai_rate_limit_per_minute)
+    rate_key = f"{auth.user_id}"
+    if not ai_rate_limiter.allow(rate_key):
+        raise http_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "rate_limited",
+            "Too many AI requests. Try again shortly.",
+            {"retry_after_seconds": 60},
+        )
+    return auth
+
+
+def require_role_with_ai_rate(*allowed_roles: str):
+    """Role gate after AI rate limit (for /ai routes)."""
+
+    allowed = frozenset(allowed_roles)
+
+    async def _dep(auth: AuthContext = Depends(enforce_ai_rate_limit)) -> AuthContext:
+        if auth.role not in allowed:
+            raise http_error(
+                status.HTTP_403_FORBIDDEN,
+                "forbidden",
+                "Insufficient permissions for this action",
+                {"required_roles": list(allowed)},
+            )
+        return auth
+
+    return _dep

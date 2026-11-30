@@ -1,6 +1,6 @@
-# QuickCart Admin (M3)
+# QuickCart Admin (M3 + M4 AI)
 
-Next.js 15 admin console for the QuickCart portfolio MVP — demo JWT login, catalog, orders, inventory, delivery partners, and fulfillment ops against the FastAPI backend.
+Next.js 15 admin console for the QuickCart portfolio MVP — demo JWT login, catalog, orders, inventory, delivery partners, fulfillment ops, and on-demand AI insights against the FastAPI backend.
 
 ## Prerequisites
 
@@ -39,7 +39,7 @@ Open **http://localhost:3006**
 | `npm run typecheck` | `tsc --noEmit`             |
 | `npm run lint` | ESLint (Next.js config)        |
 
-## Pages (M3)
+## Pages
 
 | Route | Purpose |
 |-------|---------|
@@ -49,6 +49,25 @@ Open **http://localhost:3006**
 | `/orders`, `/orders/[id]` | Order board, status advance, partner assign, tracking timeline |
 | `/deliveries` | Active delivery assignments |
 | `/partners` | Delivery partner roster |
+| `/ai` | M4 AI ops console — tabbed insights with Run per endpoint |
+
+### AI console (`/ai`)
+
+Sidebar **AI** opens the ops console. Each tab maps to `POST /api/v1/ai/<name>` with body `{}` unless you extend the client later.
+
+| Tab | Endpoint |
+|-----|----------|
+| Demand | `POST /ai/demand-insights` |
+| Sales | `POST /ai/sales-summary` |
+| Low stock | `POST /ai/low-stock` |
+| Performance | `POST /ai/product-performance` |
+| Replenishment draft | `POST /ai/replenishment-draft` |
+| Delivery workload | `POST /ai/delivery-workload` |
+| Bottlenecks | `POST /ai/ops-bottlenecks` |
+
+Responses use `{ result, explanation, sources, requires_confirmation }`. The UI surfaces **explanation** first, renders **result** as a table (when row-shaped) or pretty JSON, lists **sources**, and shows an amber banner when `requires_confirmation` is true (draft replenishment — no automatic inventory or order changes).
+
+Use `postAi(path, body?)` from `src/lib/api.ts`. Until backend routes exist, **404/501** show an info banner instead of crashing the page.
 
 ## API expectations
 
@@ -63,5 +82,6 @@ The UI calls these routes when available and shows clear messages on **404/501**
 - `POST /admin/orders/{id}/status`, `POST /admin/orders/{id}/assign`
 - `GET /admin/inventory`
 - `GET /admin/delivery-partners`, `GET /admin/deliveries`
+- `POST /ai/demand-insights`, `POST /ai/sales-summary`, `POST /ai/low-stock`, `POST /ai/product-performance`, `POST /ai/replenishment-draft`, `POST /ai/delivery-workload`, `POST /ai/ops-bottlenecks`
 
-M3 backend endpoints may land in parallel — empty states and info banners are intentional until they exist.
+M3/M4 backend endpoints may land in parallel — empty states and info banners are intentional until they exist.
