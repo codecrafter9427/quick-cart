@@ -1,0 +1,21 @@
+# Local PostgreSQL only — no paid services
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: quickcart-db
+    environment:
+      POSTGRES_USER: quickcart
+      POSTGRES_PASSWORD: quickcart
+      POSTGRES_DB: quickcart
+    ports:
+      - "5438:5432"
+    volumes:
+      - quickcart_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quickcart -d quickcart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  quickcart_pgdata:

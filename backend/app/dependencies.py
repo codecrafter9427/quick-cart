@@ -1,0 +1,75 @@
+"""FastAPI dependencies — demo JWT auth."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, Header, status
+from sqlalchemy.orm import Session
+
+from app.ai import get_ai_provider
+from app.ai.provider import AIProvider
+from app.config import Settings, get_settings
+from app.db.session import get_db
+from app.errors import http_error
+from app.models import User
+from app.security import decode_access_token
+
+
+@dataclass(frozen=True)
+class AuthContext:
+    user_id: uuid.UUID
+    role: str
+    email: str
+    display_name: str
+
+
+def get_current_settings() -> Settings:
+    return get_settings()
+
+
+def get_provider() -> AIProvider:
+    return get_ai_provider()
+
+
+async def get_auth_context(
+    authorization: Annotated[str | None, Header()] = None,
+    settings: Settings = Depends(get_current_settings),
+    db: Session = Depends(get_db),
+) -> AuthContext:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise http_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", "Missing Bearer token")
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise http_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", "Missing Bearer token")
+
+    try:
+        payload = decode_access_token(token, settings)
+        user_id = uuid.UUID(str(payload["sub"]))
+        role = str(payload["role"])
+        email = str(payload["email"])
+    except (ValueError, KeyError, TypeError):
+        raise http_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "invalid_token",
+            "Invalid or expired access token",
+        ) from None
+
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).one_or_none()
+    if user is None:
+        raise http_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", "User not found or inactive")
+    if user.role != role or user.email != email:
+        raise http_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "invalid_token",
+            "Token claims do not match user",
+        )
+
+    return AuthContext(
+        user_id=user.id,
+        role=user.role,
+        email=user.email,
+        display_name=user.display_name,
+    )

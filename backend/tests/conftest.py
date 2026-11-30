@@ -1,0 +1,33 @@
+"""Pytest fixtures for QuickCart M1 API tests."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services.rate_limit import login_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_rate_limiter() -> None:
+    login_rate_limiter.reset()
+    login_rate_limiter.max_calls = 10
+    yield
+    login_rate_limiter.reset()
+    login_rate_limiter.max_calls = 10
+
+
+@pytest.fixture(scope="session")
+def client() -> TestClient:
+    return TestClient(app)
+
+
+@pytest.fixture
+def admin_token(client: TestClient) -> str:
+    res = client.post(
+        "/api/v1/auth/demo-login",
+        json={"email": "admin@demo.quickcart.local", "password": "demo-password"},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["access_token"]
