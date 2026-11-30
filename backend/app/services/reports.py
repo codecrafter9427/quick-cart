@@ -69,7 +69,8 @@ def store_report(db: Session, store_id: uuid.UUID | None = None) -> dict:
     picker_seconds = picker.scalar()
     on_time_sql = """
         SELECT count(*) FILTER (
-            WHERE da.completed_at IS NOT NULL
+            WHERE da.status = 'delivered'
+              AND da.completed_at IS NOT NULL
               AND da.eta_minutes IS NOT NULL
               AND da.completed_at <= da.offered_at + (da.eta_minutes * interval '1 minute')
         ),
