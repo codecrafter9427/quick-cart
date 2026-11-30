@@ -14,13 +14,22 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings, get_settings
 from app.errors import http_error
-from app.models import Address, Cart, DeliveryAssignment, IdempotencyRecord, Order, OrderItem, Payment, Product
+from app.models import (
+    Address,
+    CouponRedemption,
+    DeliveryAssignment,
+    IdempotencyRecord,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+)
 from app.models.enums import OrderStatus, PaymentMethod, PaymentStatus, UserRole
 from app.services.audit import record_audit
-from app.services.order_fsm import assert_cancellable
+from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES, assert_cancellable
 from app.services.cart import build_cart_snapshot, clear_cart, get_or_create_cart
 from app.services.inventory import decrement_for_order, restore_for_cancel
-from app.services.pricing import compute_breakdown, validate_coupon
+from app.services.pricing import compute_breakdown, lock_coupon_for_redemption, validate_coupon
 
 
 def _hash_body(payload: dict[str, Any]) -> str:
@@ -116,7 +125,9 @@ def create_order(
     coupon_id: uuid.UUID | None = None
     if coupon_code:
         coupon, discount = validate_coupon(db, coupon_code, subtotal)
-        coupon_id = coupon.id if coupon else None
+        if coupon is not None:
+            coupon = lock_coupon_for_redemption(db, coupon)
+            coupon_id = coupon.id
 
     breakdown = compute_breakdown(subtotal, discount)
 
@@ -133,7 +144,7 @@ def create_order(
 
     for line in lines:
         inv = get_inventory_for_update(db, store_id=cart.store_id, product_id=line.product_id)
-        if inv is None or line.quantity > inv.quantity_on_hand - inv.reserved_quantity:
+        if inv is None or line.quantity > inv.quantity_on_hand:
             raise http_error(
                 status.HTTP_400_BAD_REQUEST,
                 "insufficient_stock",
@@ -163,6 +174,15 @@ def create_order(
     )
     db.add(order)
     db.flush()
+
+    if coupon_id is not None:
+        db.add(
+            CouponRedemption(
+                coupon_id=coupon_id,
+                user_id=user_id,
+                order_id=order.id,
+            )
+        )
 
     for line in lines:
         db.add(
@@ -245,7 +265,14 @@ def cancel_order(
     if role != UserRole.ADMIN.value and order.user_id != user_id:
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to cancel this order")
 
-    assignment = db.query(DeliveryAssignment).filter(DeliveryAssignment.order_id == order.id).one_or_none()
+    assignment = (
+        db.query(DeliveryAssignment)
+        .filter(
+            DeliveryAssignment.order_id == order.id,
+            DeliveryAssignment.status.in_(ACTIVE_ASSIGNMENT_STATUSES),
+        )
+        .one_or_none()
+    )
     assert_cancellable(order, assignment)
 
     for item in order.items:
@@ -282,7 +309,9 @@ def cancel_order(
     return order
 
 
-def reorder_into_cart(db: Session, *, order_id: uuid.UUID, user_id: uuid.UUID, role: str) -> Cart:
+def reorder_into_cart(
+    db: Session, *, order_id: uuid.UUID, user_id: uuid.UUID, role: str
+) -> tuple[int, list[str]]:
     order = (
         db.query(Order)
         .options(joinedload(Order.items))
@@ -295,13 +324,17 @@ def reorder_into_cart(db: Session, *, order_id: uuid.UUID, user_id: uuid.UUID, r
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to access this order")
 
     cart = get_or_create_cart(db, user_id, order.store_id)
+    skipped: list[str] = []
+    added = 0
     for item in order.items:
         product = db.query(Product).filter(Product.id == item.product_id, Product.is_active.is_(True)).one_or_none()
         if product is None:
+            skipped.append(item.product_name)
             continue
         from app.services.cart import upsert_cart_item
 
         upsert_cart_item(db, cart, item.product_id, item.quantity)
+        added += 1
 
     db.commit()
-    return cart
+    return added, skipped

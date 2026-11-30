@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.errors import http_error
-from app.models import Coupon
+from app.models import Coupon, CouponRedemption
 from app.models.enums import CouponDiscountType
 from fastapi import status
 
@@ -94,7 +95,38 @@ def validate_coupon(
 
     if discount < 0:
         discount = Decimal("0")
+
+    if coupon.usage_limit is not None:
+        used = (
+            db.query(func.count(CouponRedemption.id))
+            .filter(CouponRedemption.coupon_id == coupon.id)
+            .scalar()
+            or 0
+        )
+        if int(used) >= coupon.usage_limit:
+            return fail("coupon_usage_limit", "Coupon usage limit has been reached")
+
     return coupon, discount
+
+
+def lock_coupon_for_redemption(db: Session, coupon: Coupon) -> Coupon:
+    """Re-check usage_limit under a row lock. Call inside the order transaction."""
+    locked = db.query(Coupon).filter(Coupon.id == coupon.id).with_for_update().one()
+    if locked.usage_limit is None:
+        return locked
+    used = (
+        db.query(func.count(CouponRedemption.id))
+        .filter(CouponRedemption.coupon_id == locked.id)
+        .scalar()
+        or 0
+    )
+    if int(used) >= locked.usage_limit:
+        raise http_error(
+            status.HTTP_400_BAD_REQUEST,
+            "coupon_usage_limit",
+            "Coupon usage limit has been reached",
+        )
+    return locked
 
 
 def compute_breakdown(

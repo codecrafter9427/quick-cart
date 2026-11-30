@@ -43,7 +43,7 @@ class AssignmentDetailViewModel(
             } catch (e: ApiException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message) }
+                _state.update { it.copy(loading = false, error = e.message ?: "Network error") }
             }
         }
     }
@@ -55,7 +55,12 @@ class AssignmentDetailViewModel(
             _state.update { it.copy(actionInFlight = true, error = null) }
             try {
                 api.rejectAssignment(assignmentId)
-                _state.update { it.copy(actionInFlight = false, statusMessage = "Assignment rejected") }
+                _state.update {
+                    it.copy(
+                        actionInFlight = false,
+                        statusMessage = "Assignment declined. It stays in your history.",
+                    )
+                }
             } catch (e: ApiException) {
                 _state.update { it.copy(actionInFlight = false, error = e.message) }
             } catch (e: Exception) {

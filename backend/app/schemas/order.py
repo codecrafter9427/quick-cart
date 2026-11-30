@@ -41,8 +41,14 @@ class OrderOut(BaseModel):
     idempotency_key: str | None = None
     placed_at: datetime
     cancelled_at: datetime | None = None
+    customer_name: str | None = None
     items: list[OrderItemOut] = Field(default_factory=list)
     payment: PaymentOut | None = None
+
+
+class ReorderOut(BaseModel):
+    added: int
+    skipped: list[str] = Field(default_factory=list)
 
 
 class OrderCreateBody(BaseModel):

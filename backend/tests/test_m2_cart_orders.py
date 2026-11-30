@@ -41,7 +41,7 @@ def _find_product_with_stock(min_available: int = 5) -> tuple[str, Decimal]:
         assert store is not None
         rows = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id).all()
         for inv, product in rows:
-            avail = inv.quantity_on_hand - inv.reserved_quantity
+            avail = inv.quantity_on_hand
             if avail >= min_available and product.is_active:
                 return str(product.id), product.price
         raise AssertionError("no product with enough stock")
@@ -103,14 +103,25 @@ def test_min_order_not_met(client: TestClient) -> None:
 def test_coupon_preview_on_cart(client: TestClient) -> None:
     token = _login_customer(client)
     _clear_cart(client, token)
-    product_id, _ = _find_product_with_stock(min_available=3)
-    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": 3})
-
+    product_id = None
+    qty = 2
     with SessionLocal() as db:
-        p = db.query(Product).filter(Product.id == uuid.UUID(product_id)).one()
-        qty = max(2, int(Decimal("320") / p.price) + 1)
-
-    client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
+        rows = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id).all()
+        for inv, product in rows:
+            if not product.is_active or product.price <= 0:
+                continue
+            needed = max(2, int(Decimal("320") / product.price) + 1)
+            if inv.quantity_on_hand >= needed:
+                product_id = str(product.id)
+                qty = needed
+                break
+    assert product_id is not None, "no product with stock to reach the coupon minimum"
+    added = client.put(
+        "/api/v1/cart/items",
+        headers=_auth(token),
+        json={"product_id": product_id, "quantity": qty},
+    )
+    assert added.status_code == 200, added.text
     res = client.get("/api/v1/cart", headers=_auth(token), params={"coupon": "WELCOME50"})
     assert res.status_code == 200, res.text
     totals = res.json()["totals"]
@@ -132,7 +143,7 @@ def test_place_order_decrements_stock(client: TestClient) -> None:
             .one()
         )
         qty_on_hand_before = inv_before.quantity_on_hand
-        assert qty_on_hand_before - inv_before.reserved_quantity >= qty
+        assert qty_on_hand_before >= qty
 
     client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
 
@@ -236,17 +247,14 @@ def test_insufficient_stock_rejected(client: TestClient) -> None:
         )
         pick = None
         for inv, product in low:
-            avail = inv.quantity_on_hand - inv.reserved_quantity
-            if 0 < avail <= 3:
+            avail = inv.quantity_on_hand
+            if avail > 0:
                 pick = (product, avail)
                 break
-        assert pick is not None, "seed should include low-stock SKUs"
+        assert pick is not None, "seed should include an in-stock SKU"
         product, avail = pick
         product_id = str(product.id)
-        if product.price * (avail + 5) < Decimal("99"):
-            qty = avail + 10
-        else:
-            qty = avail + 5
+        qty = avail + 1
 
     client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
     address_id = _get_default_address_id(client, token)

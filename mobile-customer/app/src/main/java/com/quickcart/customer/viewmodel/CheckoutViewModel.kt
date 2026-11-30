@@ -40,7 +40,8 @@ class CheckoutViewModel(private val api: ApiClient) : ViewModel() {
                 val coupon = _state.value.coupon.takeIf { it.isNotBlank() }
                 val cart = api.getCart(coupon)
                 val addresses = api.listAddresses()
-                val defaultId = addresses.firstOrNull { it.isDefault }?.id ?: addresses.firstOrNull()?.id
+                val selectable = addresses.filter { it.isServiceable }
+                val defaultId = selectable.firstOrNull { it.isDefault }?.id ?: selectable.firstOrNull()?.id
                 _state.update {
                     it.copy(
                         loading = false,
@@ -52,7 +53,7 @@ class CheckoutViewModel(private val api: ApiClient) : ViewModel() {
             } catch (e: ApiException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message) }
+                _state.update { it.copy(loading = false, error = e.message ?: "Network error") }
             }
         }
     }
@@ -66,7 +67,12 @@ class CheckoutViewModel(private val api: ApiClient) : ViewModel() {
     }
 
     fun placeOrder() {
-        val addressId = _state.value.selectedAddressId ?: return
+        val addressId = _state.value.selectedAddressId
+        val address = _state.value.addresses.firstOrNull { it.id == addressId }
+        if (addressId == null || address == null || !address.isServiceable) {
+            _state.update { it.copy(error = "Choose a serviceable address") }
+            return
+        }
         val cart = _state.value.cart ?: return
         viewModelScope.launch {
             _state.update { it.copy(placing = true, error = null) }
@@ -82,7 +88,7 @@ class CheckoutViewModel(private val api: ApiClient) : ViewModel() {
             } catch (e: ApiException) {
                 _state.update { it.copy(placing = false, error = e.message) }
             } catch (e: Exception) {
-                _state.update { it.copy(placing = false, error = e.message) }
+                _state.update { it.copy(placing = false, error = e.message ?: "Network error") }
             }
         }
     }

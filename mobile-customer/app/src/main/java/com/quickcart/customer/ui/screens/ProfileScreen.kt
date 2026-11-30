@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,11 +46,52 @@ fun ProfileScreen(
             Text("Profile", style = MaterialTheme.typography.headlineMedium)
             Text(displayName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
             Text(
-                "Saved addresses (read-only in MVP)",
+                "Saved addresses",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
             )
+            state.message?.let {
+                Text(it, color = CustomerColors.Lime, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            Button(onClick = viewModel::beginCreate, enabled = !state.saving) { Text("Add address") }
+            if (state.editorOpen) {
+                OutlinedTextField(
+                    value = state.draftLabel,
+                    onValueChange = { viewModel.updateDraft(label = it) },
+                    label = { Text("Label") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                OutlinedTextField(
+                    value = state.draftLine1,
+                    onValueChange = { viewModel.updateDraft(line1 = it) },
+                    label = { Text("Street") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.draftCity,
+                    onValueChange = { viewModel.updateDraft(city = it) },
+                    label = { Text("City") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.draftState,
+                    onValueChange = { viewModel.updateDraft(state = it) },
+                    label = { Text("State") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.draftPostal,
+                    onValueChange = { viewModel.updateDraft(postal = it) },
+                    label = { Text("Postal code") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = viewModel::saveDraft,
+                    enabled = !state.saving,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text(if (state.editingId == null) "Save address" else "Update address") }
+            }
         }
         if (state.loading) {
             item { CircularProgressIndicator() }
@@ -61,6 +105,16 @@ fun ProfileScreen(
                     if (addr.isDefault) {
                         Text("Default", color = CustomerColors.Lime, style = MaterialTheme.typography.labelLarge)
                     }
+                    if (!addr.isServiceable) {
+                        Text("Outside delivery area", color = CustomerColors.Danger)
+                    }
+                    TextButton(onClick = { viewModel.beginEdit(addr) }, enabled = !state.saving) { Text("Edit") }
+                    if (!addr.isDefault) {
+                        TextButton(onClick = { viewModel.makeDefault(addr.id) }, enabled = !state.saving) {
+                            Text("Set default")
+                        }
+                    }
+                    TextButton(onClick = { viewModel.delete(addr.id) }, enabled = !state.saving) { Text("Delete") }
                 }
             }
         }

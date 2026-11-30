@@ -4,7 +4,7 @@ from app.models.address import Address
 from app.models.audit_log import AuditLog
 from app.models.cart import Cart, CartItem
 from app.models.catalog import Brand, Category, Product, ProductImage
-from app.models.coupon import Coupon
+from app.models.coupon import Coupon, CouponRedemption
 from app.models.delivery import DeliveryAssignment, DeliveryTrackingEvent
 from app.models.enums import (
     CouponDiscountType,
@@ -31,6 +31,7 @@ __all__ = [
     "Category",
     "Coupon",
     "CouponDiscountType",
+    "CouponRedemption",
     "CustomerProfile",
     "DeliveryAssignment",
     "DeliveryAssignmentStatus",

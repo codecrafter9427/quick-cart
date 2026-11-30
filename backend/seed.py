@@ -315,6 +315,7 @@ def seed(session: Session) -> None:
         lng=Decimal("77.6244800"),
         is_active=True,
         delivery_eta_minutes=15,
+        service_postal_codes="560034,560102",
     )
     session.add(store)
     session.flush()

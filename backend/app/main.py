@@ -34,8 +34,8 @@ validate_settings_for_runtime(settings)
 app = FastAPI(
     title="QuickCart",
     description=(
-        "Quick-commerce portfolio MVP — Milestone 6: pilot ops docs "
-        "(deploy, backup, data handling). Not a production GA claim."
+        "Quick-commerce portfolio app — version 1.1: usable single-store workflows. "
+        "Not a production GA claim."
     ),
     version=__version__,
 )
@@ -66,7 +66,7 @@ async def health() -> HealthResponse:
 async def meta() -> MetaResponse:
     return MetaResponse(
         version=__version__,
-        milestone="m6",
+        milestone="1.1",
         demo_mode=settings.demo_mode,
         ai_provider=settings.ai_provider,
     )

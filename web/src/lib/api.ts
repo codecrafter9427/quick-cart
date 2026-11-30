@@ -106,7 +106,9 @@ export type Product = {
   description?: string | null;
   category_id?: string | null;
   category_name?: string | null;
+  unit_label?: string;
   selling_price?: string | number;
+  price?: string | number;
   mrp?: string | number;
   is_active?: boolean;
   image_url?: string | null;
@@ -125,8 +127,10 @@ export type OrderSummary = {
   total?: string | number;
   grand_total?: string | number;
   created_at?: string;
+  placed_at?: string;
   customer_name?: string | null;
   payment_status?: string | null;
+  payment?: { method?: string; status?: string; amount?: string | number } | null;
 };
 
 export type OrderLine = {
@@ -225,7 +229,7 @@ export function orderPaymentStatus(order: OrderDetail): string {
 }
 
 export function orderPlacedAt(order: OrderDetail): string | undefined {
-  return order.created_at ?? order.placed_at;
+  return order.placed_at ?? order.created_at;
 }
 
 export function canAssignPartner(status: string, assignmentStatus?: string | null): boolean {
@@ -270,14 +274,27 @@ export async function postOrderCancel(orderId: string): Promise<OrderDetail> {
 }
 
 export type InventoryRow = {
-  id: string;
+  id?: string;
+  store_id?: string;
   product_id?: string;
   product_name?: string | null;
   sku?: string | null;
   quantity?: string | number;
+  quantity_on_hand?: string | number;
   reserved_quantity?: string | number;
+  available?: string | number;
   reorder_threshold?: string | number;
+  reorder_level?: string | number;
   is_low_stock?: boolean;
+};
+
+export type InventoryMovement = {
+  id: string;
+  product_id: string;
+  product_name?: string;
+  quantity_delta: number;
+  reason: string;
+  created_at: string;
 };
 
 export function parseMoney(value: string | number | undefined | null): number {

@@ -13,6 +13,8 @@ from app.db.session import get_db
 from app.models import Address
 from app.models.enums import UserRole
 from app.schemas.address import AddressCreate, AddressOut, AddressPatch
+from app.services.audit import record_audit
+from app.services.serviceability import address_is_serviceable
 
 router = APIRouter(prefix="/addresses", tags=["addresses"])
 
@@ -48,9 +50,20 @@ def create_address(
         lat=body.lat,
         lng=body.lng,
         is_default=is_first,
-        is_serviceable=body.is_serviceable,
+        is_serviceable=address_is_serviceable(
+            db, postal_code=body.postal_code, lat=body.lat, lng=body.lng
+        ),
     )
     db.add(addr)
+    db.flush()
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="address.created",
+        entity_type="address",
+        entity_id=addr.id,
+        details={"is_serviceable": addr.is_serviceable, "is_default": addr.is_default},
+    )
     db.commit()
     db.refresh(addr)
     return _out(addr)
@@ -71,11 +84,23 @@ def patch_address(
     if addr is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "address_not_found", "Address not found")
 
-    for field, value in body.model_dump(exclude_unset=True).items():
+    data = body.model_dump(exclude_unset=True)
+    data.pop("is_serviceable", None)
+    for field, value in data.items():
         if value is not None and isinstance(value, str):
             value = value.strip()
         setattr(addr, field, value)
-
+    addr.is_serviceable = address_is_serviceable(
+        db, postal_code=addr.postal_code, lat=addr.lat, lng=addr.lng
+    )
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="address.updated",
+        entity_type="address",
+        entity_id=addr.id,
+        details={"is_serviceable": addr.is_serviceable},
+    )
     db.commit()
     db.refresh(addr)
     return _out(addr)
@@ -120,6 +145,13 @@ def set_default_address(
 
     db.query(Address).filter(Address.user_id == auth.user_id).update({Address.is_default: False})
     addr.is_default = True
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="address.default_set",
+        entity_type="address",
+        entity_id=addr.id,
+    )
     db.commit()
     db.refresh(addr)
     return _out(addr)

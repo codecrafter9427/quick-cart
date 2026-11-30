@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.models import DeliveryPartner, Order, User
+from app.models import DeliveryAssignment, DeliveryPartner, Order, User
 from app.models.enums import UserRole
 from app.models.enums import DeliveryAssignmentStatus, OrderStatus, PaymentStatus
 
@@ -225,3 +225,15 @@ def test_partner_reject_returns_order_to_packed(
     )
     assert reject.status_code == 200, reject.text
     assert reject.json()["order_status"] == "packed"
+    assert reject.json()["assignment_status"] == "rejected"
+
+    with SessionLocal() as db:
+        kept = db.query(DeliveryAssignment).filter(DeliveryAssignment.id == uuid.UUID(assignment_id)).one()
+        assert kept.status == DeliveryAssignmentStatus.REJECTED.value
+
+    again = client.post(
+        f"/api/v1/admin/orders/{order_id}/assign",
+        headers=_auth(admin_token),
+        json={"partner_id": str(partner_id)},
+    )
+    assert again.status_code == 200, again.text

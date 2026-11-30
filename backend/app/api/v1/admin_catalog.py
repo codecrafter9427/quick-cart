@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, status
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.dependencies import AuthContext, require_role
 from app.errors import http_error
 from app.db.session import get_db
-from app.models import Inventory, Product, ProductImage
+from app.models import Inventory, InventoryMovement, Product, ProductImage
 from app.models.enums import UserRole
 from app.schemas.catalog import ProductDetail, ProductListItem
 from app.services.audit import record_audit
@@ -43,6 +44,8 @@ class ProductPatchBody(BaseModel):
     is_active: bool | None = None
     is_trending: bool | None = None
     image_url: str | None = None
+    category_id: uuid.UUID | None = None
+    brand_id: uuid.UUID | None = None
 
 
 class InventoryRow(BaseModel):
@@ -52,6 +55,18 @@ class InventoryRow(BaseModel):
     quantity_on_hand: int
     reserved_quantity: int
     available: int
+    reorder_level: int
+    is_low_stock: bool
+
+
+class InventoryMovementRow(BaseModel):
+    id: uuid.UUID
+    store_id: uuid.UUID
+    product_id: uuid.UUID
+    product_name: str
+    quantity_delta: int
+    reason: str
+    created_at: datetime
 
 
 class InventoryAdjustBody(BaseModel):
@@ -160,26 +175,62 @@ def admin_patch_product(
     )
 
 
+def _inventory_row(inv: Inventory, product: Product) -> InventoryRow:
+    on_hand = inv.quantity_on_hand
+    return InventoryRow(
+        store_id=inv.store_id,
+        product_id=inv.product_id,
+        product_name=product.name,
+        quantity_on_hand=on_hand,
+        reserved_quantity=inv.reserved_quantity,
+        available=available_quantity(inv),
+        reorder_level=inv.reorder_level,
+        is_low_stock=on_hand <= inv.reorder_level,
+    )
+
+
 @router.get("/inventory", response_model=list[InventoryRow])
 def admin_list_inventory(
     db: Session = Depends(get_db),
     auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
     store_id: uuid.UUID | None = None,
+    low_stock: bool = False,
 ) -> list[InventoryRow]:
     query = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id)
     if store_id is not None:
         query = query.filter(Inventory.store_id == store_id)
     rows = query.order_by(Product.name).limit(500).all()
+    items = [_inventory_row(inv, product) for inv, product in rows]
+    if low_stock:
+        items = [row for row in items if row.is_low_stock]
+    return items
+
+
+@router.get("/inventory/movements", response_model=list[InventoryMovementRow])
+def admin_list_movements(
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+    store_id: uuid.UUID | None = None,
+    product_id: uuid.UUID | None = None,
+    limit: int = Query(50, ge=1, le=200),
+) -> list[InventoryMovementRow]:
+    query = db.query(InventoryMovement, Product).join(Product, Product.id == InventoryMovement.product_id)
+    if store_id is not None:
+        query = query.filter(InventoryMovement.store_id == store_id)
+    if product_id is not None:
+        query = query.filter(InventoryMovement.product_id == product_id)
+    rows = query.order_by(InventoryMovement.created_at.desc()).limit(limit).all()
     return [
-        InventoryRow(
-            store_id=inv.store_id,
-            product_id=inv.product_id,
+        InventoryMovementRow(
+            id=movement.id,
+            store_id=movement.store_id,
+            product_id=movement.product_id,
             product_name=product.name,
-            quantity_on_hand=inv.quantity_on_hand,
-            reserved_quantity=inv.reserved_quantity,
-            available=available_quantity(inv),
+            quantity_delta=movement.quantity_delta,
+            reason=movement.reason,
+            created_at=movement.created_at,
         )
-        for inv, product in rows
+        for movement, product in rows
     ]
 
 
@@ -207,15 +258,9 @@ def admin_adjust(
         actor_user_id=auth.user_id,
         action="admin.inventory.adjusted",
         entity_type="inventory",
+        entity_id=inv.id,
         details={"quantity_delta": body.quantity_delta, "product_id": str(body.product_id)},
     )
     db.commit()
     db.refresh(inv)
-    return InventoryRow(
-        store_id=inv.store_id,
-        product_id=inv.product_id,
-        product_name=product.name,
-        quantity_on_hand=inv.quantity_on_hand,
-        reserved_quantity=inv.reserved_quantity,
-        available=available_quantity(inv),
-    )
+    return _inventory_row(inv, product)

@@ -87,6 +87,24 @@ data class CartSnapshot(
     val totals: CartTotals,
 )
 
+data class BrandItem(
+    val id: String,
+    val name: String,
+)
+
+data class AddressDraft(
+    val label: String,
+    val line1: String,
+    val city: String,
+    val state: String,
+    val postalCode: String,
+)
+
+data class ReorderResult(
+    val added: Int,
+    val skipped: List<String>,
+)
+
 data class AddressItem(
     val id: String,
     val label: String,

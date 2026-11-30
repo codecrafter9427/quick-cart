@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.dependencies import AuthContext, require_role
 from app.db.session import get_db
-from app.models import DeliveryAssignment, Order
+from app.models import DeliveryAssignment, Order, User
 from app.models.enums import UserRole
 from app.schemas.delivery import (
     AdminDeliveryListResponse,
@@ -27,8 +27,9 @@ from app.services.orders import cancel_order
 router = APIRouter(prefix="/admin", tags=["admin-ops"])
 
 
-def _order_out(order: Order) -> OrderOut:
+def _order_out(db: Session, order: Order) -> OrderOut:
     payment = order.payment
+    user = db.query(User).filter(User.id == order.user_id).one_or_none()
     return OrderOut(
         id=order.id,
         user_id=order.user_id,
@@ -44,6 +45,7 @@ def _order_out(order: Order) -> OrderOut:
         idempotency_key=order.idempotency_key,
         placed_at=order.placed_at,
         cancelled_at=order.cancelled_at,
+        customer_name=user.display_name if user else None,
         items=[
             OrderItemOut(
                 product_id=i.product_id,
@@ -89,7 +91,7 @@ def admin_advance_order_status(
         .filter(Order.id == order.id)
         .one()
     )
-    return _order_out(order)
+    return _order_out(db, order)
 
 
 @router.post("/orders/{order_id}/assign")
@@ -126,7 +128,7 @@ def admin_cancel_order(
         .filter(Order.id == order.id)
         .one()
     )
-    return _order_out(order)
+    return _order_out(db, order)
 
 
 @router.get("/delivery-partners", response_model=PartnerListResponse)

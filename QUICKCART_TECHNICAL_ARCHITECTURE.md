@@ -1,6 +1,8 @@
 # QuickCart technical architecture
 
-Audit of repository `master` at `9455753`, version `0.6.0-m6`. This describes the code that exists.
+Audit updated for QuickCart 1.1 (`1.1.0`). The M6 description still applies except where this note says otherwise. Verification: `QUICKCART_1_1_VERIFICATION.md`.
+
+1.1 additions: `coupon_redemptions`, `stores.service_postal_codes`, delivery assignments are no longer unique per order (rejected rows are kept), availability for sale is `quantity_on_hand` ( `reserved_quantity` is not a hold), Alembic revision `002_m11_reliability`.
 
 ## 1. Overall system
 

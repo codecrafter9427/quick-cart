@@ -226,7 +226,14 @@ fun CustomerApp(api: ApiClient, tokenStore: TokenStore, searchHistory: SearchHis
                 arguments = listOf(navArgument("orderId") { type = NavType.StringType }),
             ) { entry ->
                 val id = entry.arguments?.getString("orderId") ?: return@composable
-                OrderDetailScreen(api = api, orderId = id, onBack = { navController.popBackStack() })
+                OrderDetailScreen(
+                    api = api,
+                    orderId = id,
+                    onBack = { navController.popBackStack() },
+                    onReordered = {
+                        navController.navigate(CustomerRoutes.CART) { launchSingleTop = true }
+                    },
+                )
             }
         }
     }

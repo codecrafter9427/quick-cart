@@ -2,6 +2,7 @@ package com.quickcart.customer.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.quickcart.customer.domain.OrderActions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -79,15 +80,22 @@ class ApiClient(
     suspend fun searchProducts(
         q: String?,
         categoryId: String? = null,
+        brandId: String? = null,
+        sort: String? = null,
         page: Int = 1,
     ): PaginatedProducts = withContext(Dispatchers.IO) {
-        val params = buildList {
-            if (!q.isNullOrBlank()) add("q=${enc(q.trim())}")
-            if (!categoryId.isNullOrBlank()) add("category_id=${enc(categoryId)}")
-            add("page=$page")
+        val path = OrderActions.buildSearchPath(q, categoryId, brandId, sort, page)
+        parseProductsPage(request("GET", path, null, auth = true))
+    }
+
+    suspend fun listBrands(): List<BrandItem> = withContext(Dispatchers.IO) {
+        val arr = requestJsonArray("GET", "/brands", null, auth = true)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val row = arr.getJSONObject(i)
+                add(BrandItem(id = row.getString("id"), name = row.getString("name")))
+            }
         }
-        val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
-        parseProductsPage(request("GET", "/search$qs", null, auth = true))
     }
 
     suspend fun listProducts(categoryId: String, page: Int = 1): PaginatedProducts = withContext(Dispatchers.IO) {
@@ -136,6 +144,45 @@ class ApiClient(
             for (i in 0 until arr.length()) add(parseAddress(arr.getJSONObject(i)))
         }
     }
+
+    suspend fun createAddress(draft: AddressDraft): AddressItem = withContext(Dispatchers.IO) {
+        parseAddress(request("POST", "/addresses", addressBody(draft), auth = true))
+    }
+
+    suspend fun updateAddress(id: String, draft: AddressDraft): AddressItem = withContext(Dispatchers.IO) {
+        parseAddress(request("PATCH", "/addresses/$id", addressBody(draft), auth = true))
+    }
+
+    suspend fun deleteAddress(id: String) = withContext(Dispatchers.IO) {
+        request("DELETE", "/addresses/$id", null, auth = true)
+    }
+
+    suspend fun setDefaultAddress(id: String): AddressItem = withContext(Dispatchers.IO) {
+        parseAddress(request("POST", "/addresses/$id/default", "{}", auth = true))
+    }
+
+    suspend fun cancelOrder(orderId: String): OrderSummary = withContext(Dispatchers.IO) {
+        parseOrder(request("POST", "/orders/$orderId/cancel", "{}", auth = true))
+    }
+
+    suspend fun reorder(orderId: String): ReorderResult = withContext(Dispatchers.IO) {
+        val json = request("POST", "/orders/$orderId/reorder", "{}", auth = true)
+        val skippedJson = json.optJSONArray("skipped") ?: JSONArray()
+        ReorderResult(
+            added = json.optInt("added", 0),
+            skipped = buildList {
+                for (i in 0 until skippedJson.length()) add(skippedJson.getString(i))
+            },
+        )
+    }
+
+    private fun addressBody(draft: AddressDraft): String = JSONObject()
+        .put("label", draft.label)
+        .put("line1", draft.line1)
+        .put("city", draft.city)
+        .put("state", draft.state)
+        .put("postal_code", draft.postalCode)
+        .toString()
 
     suspend fun placeOrder(
         addressId: String,

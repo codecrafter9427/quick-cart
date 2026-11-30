@@ -8,7 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ fun OrderDetailScreen(
     api: ApiClient,
     orderId: String,
     onBack: () -> Unit,
+    onReordered: () -> Unit,
 ) {
     val viewModel: OrderDetailViewModel = viewModel(factory = orderDetailViewModelFactory(api, orderId))
     val state by viewModel.state.collectAsState()
@@ -64,13 +67,33 @@ fun OrderDetailScreen(
                 return@Column
             }
             state.error?.let { Text(it, color = CustomerColors.Danger) }
+            state.message?.let { Text(it, color = CustomerColors.Lime) }
             val order = state.order ?: return@Column
             Text(order.status.replace('_', ' '), style = MaterialTheme.typography.headlineMedium)
+            order.payment?.let {
+                Text(
+                    "Payment ${it.method} · ${it.status}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             Text(
                 "Total ${CartDisplay.formatInr(order.total)}",
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            if (viewModel.canCancel()) {
+                Button(
+                    onClick = viewModel::cancel,
+                    enabled = !state.acting,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) { Text("Cancel order") }
+            }
+            OutlinedButton(
+                onClick = { viewModel.reorder(onReordered) },
+                enabled = !state.acting,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) { Text("Reorder") }
             order.items.forEach { line ->
                 Text(
                     "${line.productName} × ${line.quantity}",

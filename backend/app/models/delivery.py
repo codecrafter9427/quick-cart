@@ -20,7 +20,6 @@ class DeliveryAssignment(Base, UUIDPrimaryKeyMixin):
     order_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("orders.id", ondelete="CASCADE"),
-        unique=True,
         nullable=False,
         index=True,
     )

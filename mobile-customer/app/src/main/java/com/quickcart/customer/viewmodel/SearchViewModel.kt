@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.quickcart.customer.data.ApiClient
 import com.quickcart.customer.data.ApiException
+import com.quickcart.customer.data.BrandItem
 import com.quickcart.customer.data.ProductItem
 import com.quickcart.customer.data.SearchHistoryStore
 import kotlinx.coroutines.Job
@@ -22,6 +23,9 @@ data class SearchUiState(
     val suggestions: List<String> = emptyList(),
     val popular: List<String> = emptyList(),
     val history: List<String> = emptyList(),
+    val brands: List<BrandItem> = emptyList(),
+    val brandId: String? = null,
+    val sort: String = "name",
 )
 
 class SearchViewModel(
@@ -36,7 +40,8 @@ class SearchViewModel(
         viewModelScope.launch {
             try {
                 val popular = api.popularSearchTerms()
-                _state.update { it.copy(popular = popular) }
+                val brands = runCatching { api.listBrands() }.getOrDefault(emptyList())
+                _state.update { it.copy(popular = popular, brands = brands) }
             } catch (_: Exception) { }
         }
     }
@@ -65,13 +70,27 @@ class SearchViewModel(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
-                val page = api.searchProducts(q)
+                val page = api.searchProducts(
+                    q,
+                    brandId = _state.value.brandId,
+                    sort = _state.value.sort,
+                )
                 _state.update { it.copy(loading = false, results = page.items) }
             } catch (e: ApiException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message) }
+                _state.update { it.copy(loading = false, error = e.message ?: "Network error") }
             }
         }
+    }
+
+    fun setSort(sort: String) {
+        _state.update { it.copy(sort = sort) }
+        if (_state.value.query.length >= 2) search()
+    }
+
+    fun setBrand(brandId: String?) {
+        _state.update { it.copy(brandId = brandId) }
+        if (_state.value.query.length >= 2) search()
     }
 }

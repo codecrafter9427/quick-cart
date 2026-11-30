@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Badge } from "@/components/Badge";
@@ -20,6 +20,11 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [active, setActive] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -29,6 +34,9 @@ export default function ProductDetailPage() {
       try {
         const data = await apiFetch<Product>(`/products/${id}`);
         setProduct(data);
+        setName(data.name);
+        setPrice(String(data.price ?? data.selling_price ?? data.mrp ?? ""));
+        setActive(data.is_active !== false);
       } catch (e) {
         if (isEndpointUnavailable(e)) {
           setError("Product detail endpoint is not available yet.");
@@ -41,6 +49,30 @@ export default function ProductDetailPage() {
     })();
   }, [id]);
 
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await apiFetch(`/admin/products/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name, price, is_active: active }),
+      });
+      setInfo("Product updated.");
+      setProduct((current) =>
+        current ? { ...current, name, price, is_active: active } : current,
+      );
+      if (active) {
+        const data = await apiFetch<Product>(`/products/${id}`);
+        setProduct(data);
+      }
+    } catch (e) {
+      setError(unavailableMessage(e, "Could not update product."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -52,7 +84,7 @@ export default function ProductDetailPage() {
           </Link>
         }
       />
-      <StatusBanner error={error} />
+      <StatusBanner error={error} info={info} />
       {loading ? (
         <LoadingBlock />
       ) : product ? (
@@ -61,7 +93,7 @@ export default function ProductDetailPage() {
           <Detail label="Category" value={product.category_name ?? "—"} />
           <Detail
             label="Selling price"
-            value={String(product.selling_price ?? product.mrp ?? "—")}
+            value={String(product.price ?? product.selling_price ?? product.mrp ?? "—")}
           />
           <Detail
             label="Status"
@@ -83,11 +115,30 @@ export default function ProductDetailPage() {
           </div>
         </div>
       ) : null}
+      {product && (
+        <form className="panel grid gap-3 p-5 sm:grid-cols-2" onSubmit={save}>
+          <label className="text-sm">
+            Name
+            <input className="mt-1 w-full rounded border px-2 py-1" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="text-sm">
+            Price (INR)
+            <input className="mt-1 w-full rounded border px-2 py-1" value={price} onChange={(e) => setPrice(e.target.value)} />
+          </label>
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            Active
+          </label>
+          <button className="btn-ops" type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save product"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }
 
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">{label}</p>

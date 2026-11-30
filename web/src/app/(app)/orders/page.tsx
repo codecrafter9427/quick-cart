@@ -120,7 +120,9 @@ export default function OrdersPage() {
                     ₹{orderTotal(o).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                   </td>
                   <td className="text-[var(--muted)] text-xs">
-                    {o.created_at ? new Date(o.created_at).toLocaleString() : "—"}
+                    {(o.placed_at ?? o.created_at)
+                      ? new Date(o.placed_at ?? o.created_at!).toLocaleString()
+                      : "—"}
                   </td>
                   <td className="text-right">
                     <Link href={`/orders/${o.id}`} className="btn-ghost py-1 text-xs">

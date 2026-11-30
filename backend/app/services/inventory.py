@@ -10,7 +10,12 @@ from app.models import Inventory, InventoryMovement
 
 
 def available_quantity(inv: Inventory) -> int:
-    return max(0, inv.quantity_on_hand - inv.reserved_quantity)
+    """Units that can be sold.
+
+    Checkout decrements quantity_on_hand inside a row lock. reserved_quantity is
+    not a hold in this version, so it must not reduce availability.
+    """
+    return max(0, inv.quantity_on_hand)
 
 
 def get_inventory_for_update(

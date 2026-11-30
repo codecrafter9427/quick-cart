@@ -30,7 +30,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.services.audit import record_audit
-from app.services.order_fsm import is_valid_transition
+from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES, is_valid_transition
 
 # Demo partner payout: flat ₹30 per completed delivery (not a real payout integration).
 PARTNER_FEE_PER_DELIVERY = Decimal("30.00")
@@ -65,7 +65,28 @@ def _get_order(db: Session, order_id: uuid.UUID) -> Order:
 
 
 def _get_assignment_for_order(db: Session, order_id: uuid.UUID) -> DeliveryAssignment | None:
-    return db.query(DeliveryAssignment).filter(DeliveryAssignment.order_id == order_id).one_or_none()
+    """Active assignment if one exists, otherwise the latest offer including rejections."""
+    rows = (
+        db.query(DeliveryAssignment)
+        .filter(DeliveryAssignment.order_id == order_id)
+        .order_by(DeliveryAssignment.offered_at.desc())
+        .all()
+    )
+    for row in rows:
+        if row.status in ACTIVE_ASSIGNMENT_STATUSES:
+            return row
+    return rows[0] if rows else None
+
+
+def _get_active_assignment(db: Session, order_id: uuid.UUID) -> DeliveryAssignment | None:
+    return (
+        db.query(DeliveryAssignment)
+        .filter(
+            DeliveryAssignment.order_id == order_id,
+            DeliveryAssignment.status.in_(ACTIVE_ASSIGNMENT_STATUSES),
+        )
+        .one_or_none()
+    )
 
 
 def _add_tracking_event(
@@ -105,7 +126,7 @@ def assign_partner(
             {"status": order.status},
         )
 
-    existing = _get_assignment_for_order(db, order_id)
+    existing = _get_active_assignment(db, order_id)
     if existing is not None:
         raise http_error(
             status.HTTP_409_CONFLICT,
@@ -198,17 +219,16 @@ def reject_assignment(db: Session, *, assignment_id: uuid.UUID, partner_user_id:
         )
 
     order = _get_order(db, assignment.order_id)
-    assignment_id_str = str(assignment.id)
-    db.delete(assignment)
+    assignment.status = DeliveryAssignmentStatus.REJECTED.value
     order.status = OrderStatus.PACKED.value
 
     record_audit(
         db,
         actor_user_id=partner_user_id,
         action="delivery.rejected",
-        entity_type="order",
-        entity_id=order.id,
-        details={"removed_assignment_id": assignment_id_str},
+        entity_type="delivery_assignment",
+        entity_id=assignment.id,
+        details={"order_id": str(order.id)},
     )
     db.commit()
     db.refresh(order)

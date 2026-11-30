@@ -69,6 +69,10 @@ def list_assignments(
     query = db.query(DeliveryAssignment).filter(DeliveryAssignment.partner_id == partner.id)
     if status_filter:
         query = query.filter(DeliveryAssignment.status == status_filter)
+    if not status_filter:
+        from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES
+
+        query = query.filter(DeliveryAssignment.status.in_(ACTIVE_ASSIGNMENT_STATUSES))
     rows = query.order_by(DeliveryAssignment.offered_at.desc()).limit(50).all()
     return AssignmentListResponse(items=[_detail_out(db, r) for r in rows])
 
@@ -105,7 +109,12 @@ def reject(
     auth: AuthContext = Depends(require_role(UserRole.DELIVERY_PARTNER.value)),
 ) -> dict:
     order = reject_assignment(db, assignment_id=assignment_id, partner_user_id=auth.user_id)
-    return {"order_id": str(order.id), "order_status": order.status, "assignment_removed": True}
+    return {
+        "order_id": str(order.id),
+        "order_status": order.status,
+        "assignment_status": "rejected",
+        "assignment_removed": False,
+    }
 
 
 @router.post("/assignments/{assignment_id}/status", response_model=AssignmentDetailOut)
@@ -139,9 +148,15 @@ def delivery_history(
         db.query(DeliveryAssignment)
         .filter(
             DeliveryAssignment.partner_id == partner.id,
-            DeliveryAssignment.status == DeliveryAssignmentStatus.COMPLETED.value,
+            DeliveryAssignment.status.in_(
+                (
+                    DeliveryAssignmentStatus.COMPLETED.value,
+                    DeliveryAssignmentStatus.REJECTED.value,
+                    DeliveryAssignmentStatus.FAILED.value,
+                )
+            ),
         )
-        .order_by(DeliveryAssignment.completed_at.desc())
+        .order_by(DeliveryAssignment.offered_at.desc())
         .limit(50)
         .all()
     )

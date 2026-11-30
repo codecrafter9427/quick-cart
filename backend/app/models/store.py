@@ -24,6 +24,7 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     lng: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     delivery_eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    service_postal_codes: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
 
 class Inventory(Base, UUIDPrimaryKeyMixin, TimestampMixin):
