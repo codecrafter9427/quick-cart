@@ -93,6 +93,27 @@ def require_role(*allowed_roles: str):
     return _dep
 
 
+def require_permission(permission: str):
+    """Dependency factory. The permission must exist on the caller's role."""
+
+    async def _dep(
+        auth: AuthContext = Depends(get_auth_context),
+        db: Session = Depends(get_db),
+    ) -> AuthContext:
+        from app.services.access import role_has_permission
+
+        if not role_has_permission(db, auth.role, permission):
+            raise http_error(
+                status.HTTP_403_FORBIDDEN,
+                "forbidden",
+                "Insufficient permissions for this action",
+                {"required_permission": permission},
+            )
+        return auth
+
+    return _dep
+
+
 async def enforce_ai_rate_limit(
     auth: AuthContext = Depends(get_auth_context),
     settings: Settings = Depends(get_current_settings),

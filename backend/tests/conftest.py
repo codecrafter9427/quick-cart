@@ -22,6 +22,15 @@ def _reset_login_rate_limiter() -> None:
     ai_rate_limiter.max_calls = 30
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _ensure_platform() -> None:
+    from app.db.session import SessionLocal
+    from app.services.platform_seed import ensure_platform
+
+    with SessionLocal() as db:
+        ensure_platform(db)
+
+
 @pytest.fixture(scope="session")
 def client() -> TestClient:
     return TestClient(app)

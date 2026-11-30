@@ -10,12 +10,15 @@ from pydantic import BaseModel, Field
 
 
 class OrderItemOut(BaseModel):
+    id: UUID | None = None
     product_id: UUID
     product_name: str
     unit_label: str
     unit_price: Decimal
     quantity: int
     line_total: Decimal
+    status: str = "pending"
+    fulfilled_quantity: int = 0
 
 
 class PaymentOut(BaseModel):
@@ -42,8 +45,13 @@ class OrderOut(BaseModel):
     placed_at: datetime
     cancelled_at: datetime | None = None
     customer_name: str | None = None
+    order_number: str | None = None
     items: list[OrderItemOut] = Field(default_factory=list)
     payment: PaymentOut | None = None
+
+
+class SubstitutionDecisionBody(BaseModel):
+    decision: str = Field(..., pattern="^(accept|reject)$")
 
 
 class ReorderOut(BaseModel):

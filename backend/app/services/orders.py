@@ -30,6 +30,7 @@ from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES, assert_cancellabl
 from app.services.cart import build_cart_snapshot, clear_cart, get_or_create_cart
 from app.services.inventory import decrement_for_order, restore_for_cancel
 from app.services.pricing import compute_breakdown, lock_coupon_for_redemption, validate_coupon
+from app.services.refunds import refund_payment
 
 
 def _hash_body(payload: dict[str, Any]) -> str:
@@ -95,7 +96,23 @@ def create_order(
     if payment_method not in (PaymentMethod.COD.value, PaymentMethod.SIMULATED_ONLINE.value):
         raise http_error(status.HTTP_400_BAD_REQUEST, "invalid_payment_method", "Payment method must be cod or simulated_online")
 
-    cart = get_or_create_cart(db, user_id, store_id)
+    cart = get_or_create_cart(db, user_id, None)
+    quantities = {item.product_id: item.quantity for item in cart.items if item.quantity > 0}
+    from app.services.fulfillment import choose_fulfillment_store
+
+    chosen = choose_fulfillment_store(db, address=addr, quantities=quantities)
+    if store_id is not None and store_id != chosen.id:
+        record_audit(
+            db,
+            actor_user_id=user_id,
+            action="order.store_hint_ignored",
+            entity_type="store",
+            entity_id=store_id,
+            details={"chosen_store_id": str(chosen.id)},
+        )
+    if cart.store_id != chosen.id:
+        cart.store_id = chosen.id
+        db.flush()
     snapshot = build_cart_snapshot(db, cart, coupon_code=coupon_code)
     lines: list = []
     for line in snapshot.items:
@@ -174,6 +191,7 @@ def create_order(
     )
     db.add(order)
     db.flush()
+    order.order_number = f"QC{order.id.hex[:8].upper()}"
 
     if coupon_id is not None:
         db.add(
@@ -194,6 +212,8 @@ def create_order(
                 unit_price=line.unit_price,
                 quantity=line.quantity,
                 line_total=line.unit_price * line.quantity,
+                status="pending",
+                fulfilled_quantity=0,
             )
         )
         decrement_for_order(
@@ -291,8 +311,16 @@ def cancel_order(
     payment = db.query(Payment).filter(Payment.order_id == order.id).one_or_none()
     if payment is not None:
         if payment.status == PaymentStatus.CAPTURED.value:
-            payment.status = PaymentStatus.REFUNDED.value
-        else:
+            remaining = payment.amount - (payment.refunded_amount or 0)
+            if remaining > 0:
+                refund_payment(
+                    db,
+                    payment=payment,
+                    amount=remaining,
+                    reason="cancellation",
+                    actor_user_id=user_id,
+                )
+        elif payment.status != PaymentStatus.REFUNDED.value:
             payment.status = PaymentStatus.FAILED.value
 
     record_audit(

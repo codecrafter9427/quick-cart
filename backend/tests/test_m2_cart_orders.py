@@ -37,9 +37,13 @@ def _get_default_address_id(client: TestClient, token: str) -> str:
 
 def _find_product_with_stock(min_available: int = 5) -> tuple[str, Decimal]:
     with SessionLocal() as db:
-        store = db.query(Store).filter(Store.is_active.is_(True)).first()
-        assert store is not None
-        rows = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id).all()
+        store = db.query(Store).filter(Store.code == "QC-KOR").one()
+        rows = (
+            db.query(Inventory, Product)
+            .join(Product, Product.id == Inventory.product_id)
+            .filter(Inventory.store_id == store.id)
+            .all()
+        )
         for inv, product in rows:
             avail = inv.quantity_on_hand
             if avail >= min_available and product.is_active:
@@ -106,7 +110,13 @@ def test_coupon_preview_on_cart(client: TestClient) -> None:
     product_id = None
     qty = 2
     with SessionLocal() as db:
-        rows = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id).all()
+        kor = db.query(Store).filter(Store.code == "QC-KOR").one()
+        rows = (
+            db.query(Inventory, Product)
+            .join(Product, Product.id == Inventory.product_id)
+            .filter(Inventory.store_id == kor.id)
+            .all()
+        )
         for inv, product in rows:
             if not product.is_active or product.price <= 0:
                 continue
@@ -136,7 +146,7 @@ def test_place_order_decrements_stock(client: TestClient) -> None:
     qty = _qty_to_meet_min_order(price)
 
     with SessionLocal() as db:
-        store = db.query(Store).filter(Store.is_active.is_(True)).first()
+        store = db.query(Store).filter(Store.code == "QC-KOR").one()
         inv_before = (
             db.query(Inventory)
             .filter(Inventory.store_id == store.id, Inventory.product_id == uuid.UUID(product_id))
@@ -158,6 +168,7 @@ def test_place_order_decrements_stock(client: TestClient) -> None:
     body = res.json()
     assert body["status"] == "confirmed"
     assert body["payment"]["status"] == "captured"
+    assert body["store_id"] == str(store.id)
 
     with SessionLocal() as db:
         inv_after = (
@@ -203,7 +214,7 @@ def test_cancel_restores_stock(client: TestClient) -> None:
     key = f"pytest-cancel-{uuid.uuid4().hex}"
 
     with SessionLocal() as db:
-        store = db.query(Store).filter(Store.is_active.is_(True)).first()
+        store = db.query(Store).filter(Store.code == "QC-KOR").one()
         inv_before = (
             db.query(Inventory)
             .filter(Inventory.store_id == store.id, Inventory.product_id == uuid.UUID(product_id))
@@ -238,23 +249,23 @@ def test_insufficient_stock_rejected(client: TestClient) -> None:
     _clear_cart(client, token)
 
     with SessionLocal() as db:
-        store = db.query(Store).filter(Store.is_active.is_(True)).first()
+        kor = db.query(Store).filter(Store.code == "QC-KOR").one()
         low = (
             db.query(Inventory, Product)
             .join(Product, Product.id == Inventory.product_id)
-            .filter(Product.is_active.is_(True))
-            .all()
+            .filter(Product.is_active.is_(True), Inventory.store_id == kor.id, Inventory.quantity_on_hand > 0)
+            .first()
         )
-        pick = None
-        for inv, product in low:
-            avail = inv.quantity_on_hand
-            if avail > 0:
-                pick = (product, avail)
-                break
-        assert pick is not None, "seed should include an in-stock SKU"
-        product, avail = pick
+        assert low is not None, "seed should include an in-stock SKU"
+        inv, product = low
         product_id = str(product.id)
-        qty = avail + 1
+        highest = (
+            db.query(Inventory.quantity_on_hand)
+            .filter(Inventory.product_id == product.id)
+            .order_by(Inventory.quantity_on_hand.desc())
+            .first()
+        )
+        qty = int(highest[0]) + 1
 
     client.put("/api/v1/cart/items", headers=_auth(token), json={"product_id": product_id, "quantity": qty})
     address_id = _get_default_address_id(client, token)
@@ -264,4 +275,4 @@ def test_insufficient_stock_rejected(client: TestClient) -> None:
         json={"address_id": address_id, "payment_method": "cod"},
     )
     assert res.status_code == 400
-    assert res.json()["error"]["code"] == "insufficient_stock"
+    assert res.json()["error"]["code"] == "no_serviceable_store"

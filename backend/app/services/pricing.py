@@ -129,6 +129,33 @@ def lock_coupon_for_redemption(db: Session, coupon: Coupon) -> Coupon:
     return locked
 
 
+FULFILLED_LINE_STATUSES = frozenset({"picked", "substitution_accepted"})
+
+
+def fulfilled_merchandise(items) -> Decimal:
+    """Charged goods are picked lines and accepted substitutions. Short lines contribute nothing."""
+    total = Decimal("0")
+    for item in items:
+        if item.status in FULFILLED_LINE_STATUSES:
+            total += Decimal(item.unit_price) * int(item.fulfilled_quantity)
+    return money(total)
+
+
+def apply_fulfilled_totals(order) -> Decimal:
+    """Reprice an order from fulfilled lines. Returns how much a captured payment should shrink."""
+    previous = money(Decimal(order.total))
+    subtotal = fulfilled_merchandise(order.items)
+    discount = min(money(Decimal(order.discount_amount)), subtotal)
+    breakdown = compute_breakdown(subtotal, discount)
+    order.subtotal = breakdown.subtotal
+    order.discount_amount = breakdown.discount_amount
+    order.delivery_fee = breakdown.delivery_fee
+    order.tax_amount = breakdown.tax_amount
+    order.total = breakdown.total
+    shrink = money(previous - order.total)
+    return shrink if shrink > 0 else Decimal("0")
+
+
 def compute_breakdown(
     subtotal: Decimal,
     discount_amount: Decimal,

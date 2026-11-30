@@ -140,6 +140,7 @@ export type OrderLine = {
   quantity?: number | string;
   unit_price?: string | number;
   line_total?: string | number;
+  status?: string;
 };
 
 export type OrderDetail = OrderSummary & {
@@ -169,6 +170,7 @@ export type DeliveryPartner = {
   is_available?: boolean;
   rating?: string | number;
   total_deliveries?: number;
+  active_assignments?: number;
 };
 
 export type DeliveryAssignment = {
@@ -181,6 +183,10 @@ export type DeliveryAssignment = {
   offered_at?: string;
   accepted_at?: string | null;
   completed_at?: string | null;
+  eta_minutes?: number | null;
+  route_sequence?: number | null;
+  failure_reason?: string | null;
+  proof_note?: string | null;
 };
 
 export type TrackingEvent = {
@@ -272,6 +278,25 @@ export async function postOrderCancel(orderId: string): Promise<OrderDetail> {
     method: "POST",
   });
 }
+
+export type StoreRow = {
+  id: string;
+  code: string;
+  name: string;
+  is_open: boolean;
+  is_active: boolean;
+  capacity_orders: number;
+  timezone: string;
+  service_postal_codes?: string | null;
+};
+
+export type StorePerformance = {
+  store_id: string;
+  orders_today: number;
+  open_orders: number;
+  low_stock: number;
+  cancellations_today: number;
+};
 
 export type InventoryRow = {
   id?: string;

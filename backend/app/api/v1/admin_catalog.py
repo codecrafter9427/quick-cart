@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.dependencies import AuthContext, require_role
+from app.dependencies import AuthContext, require_permission, require_role
+from app.services.access import INVENTORY_READ, allowed_store_ids
 from app.errors import http_error
 from app.db.session import get_db
 from app.models import Inventory, InventoryMovement, Product, ProductImage
@@ -192,12 +193,19 @@ def _inventory_row(inv: Inventory, product: Product) -> InventoryRow:
 @router.get("/inventory", response_model=list[InventoryRow])
 def admin_list_inventory(
     db: Session = Depends(get_db),
-    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+    auth: AuthContext = Depends(require_permission(INVENTORY_READ)),
     store_id: uuid.UUID | None = None,
     low_stock: bool = False,
 ) -> list[InventoryRow]:
     query = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id)
+    allowed = allowed_store_ids(db, user_id=auth.user_id, role=auth.role)
+    if allowed is not None:
+        if not allowed:
+            return []
+        query = query.filter(Inventory.store_id.in_(allowed))
     if store_id is not None:
+        if allowed is not None and store_id not in allowed:
+            raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Store is outside your access")
         query = query.filter(Inventory.store_id == store_id)
     rows = query.order_by(Product.name).limit(500).all()
     items = [_inventory_row(inv, product) for inv, product in rows]

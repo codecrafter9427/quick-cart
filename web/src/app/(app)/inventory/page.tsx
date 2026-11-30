@@ -11,12 +11,14 @@ import {
   apiFetchList,
   InventoryMovement,
   InventoryRow,
+  StoreRow,
   isEndpointUnavailable,
   unavailableMessage,
 } from "@/lib/api";
 
 export default function InventoryPage() {
   const [items, setItems] = useState<InventoryRow[]>([]);
+  const [stores, setStores] = useState<StoreRow[]>([]);
   const [lowOnly, setLowOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +37,13 @@ export default function InventoryPage() {
     try {
       const qs = new URLSearchParams({ page: "1", page_size: "200" });
       if (lowOnly) qs.set("low_stock", "true");
-      const page = await apiFetchList<InventoryRow>(`/admin/inventory?${qs}`);
+      const [page, storeRows] = await Promise.all([
+        apiFetchList<InventoryRow>(`/admin/inventory?${qs}`),
+        apiFetch<StoreRow[]>("/admin/stores"),
+      ]);
       setItems(page.items);
-      if (!storeId && page.items[0]?.store_id) setStoreId(page.items[0].store_id);
+      setStores(storeRows);
+      if (!storeId && storeRows[0]?.id) setStoreId(storeRows[0].id);
       if (!productId && page.items[0]?.product_id) setProductId(page.items[0].product_id);
       const moves = await apiFetchList<InventoryMovement>("/admin/inventory/movements?limit=20");
       setMovements(moves.items);
@@ -80,6 +86,12 @@ export default function InventoryPage() {
     void load();
   }, [load]);
 
+  const storeCode = new Map(stores.map((store) => [store.id, store.code]));
+  const products = new Map<string, InventoryRow>();
+  for (const row of items) {
+    if (row.product_id && !products.has(row.product_id)) products.set(row.product_id, row);
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -89,7 +101,21 @@ export default function InventoryPage() {
       />
       <StatusBanner error={error} info={info} />
 
-      <form className="panel grid gap-3 p-4 sm:grid-cols-4" onSubmit={adjust}>
+      <form className="panel grid gap-3 p-4 sm:grid-cols-5" onSubmit={adjust}>
+        <label className="text-sm">
+          Store
+          <select
+            className="mt-1 w-full rounded border px-2 py-1"
+            value={storeId}
+            onChange={(e) => setStoreId(e.target.value)}
+          >
+            {stores.map((store) => (
+              <option key={store.id} value={store.id}>
+                {store.code}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="text-sm">
           Product
           <select
@@ -97,7 +123,7 @@ export default function InventoryPage() {
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
           >
-            {items.map((row) => (
+            {[...products.values()].map((row) => (
               <option key={row.product_id} value={row.product_id}>
                 {row.product_name}
               </option>
@@ -150,6 +176,7 @@ export default function InventoryPage() {
           <table className="data-table">
             <thead>
               <tr>
+                <th>Store</th>
                 <th>Product</th>
                 <th>SKU</th>
                 <th className="text-right">On hand</th>
@@ -163,7 +190,10 @@ export default function InventoryPage() {
                 const reorder = Number(row.reorder_level ?? row.reorder_threshold ?? 0);
                 const low = row.is_low_stock === true || onHand <= reorder;
                 return (
-                  <tr key={row.product_id ?? row.id}>
+                  <tr key={`${row.store_id ?? "store"}:${row.product_id ?? row.id}`}>
+                    <td className="mono text-[var(--muted)]">
+                      {row.store_id ? storeCode.get(row.store_id) ?? row.store_id.slice(0, 8) : "—"}
+                    </td>
                     <td>{row.product_name ?? row.product_id ?? "—"}</td>
                     <td className="mono text-[var(--muted)]">{row.sku ?? "—"}</td>
                     <td className="mono text-right">{row.quantity_on_hand ?? row.quantity ?? "—"}</td>

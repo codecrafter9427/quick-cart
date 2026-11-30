@@ -26,6 +26,16 @@ class PartnerStatusBody(BaseModel):
     lat: Decimal | None = None
     lng: Decimal | None = None
     note: str | None = None
+    proof_photo_url: str | None = None
+
+
+class FailureBody(BaseModel):
+    reason: str
+
+
+class BatchAssignBody(BaseModel):
+    partner_id: uuid.UUID
+    order_ids: list[uuid.UUID]
 
 
 class TrackingEventOut(BaseModel):
@@ -92,6 +102,11 @@ class AssignmentDetailOut(BaseModel):
     offered_at: datetime
     accepted_at: datetime | None
     completed_at: datetime | None
+    eta_minutes: int | None = None
+    eta_distance_km: Decimal | None = None
+    route_sequence: int | None = None
+    failure_reason: str | None = None
+    proof_note: str | None = None
     order: AssignmentOrderOut
 
 
@@ -107,6 +122,10 @@ class AdminDeliveryRow(BaseModel):
     offered_at: datetime
     accepted_at: datetime | None
     completed_at: datetime | None
+    eta_minutes: int | None = None
+    route_sequence: int | None = None
+    failure_reason: str | None = None
+    proof_note: str | None = None
 
 
 class AdminDeliveryListResponse(BaseModel):

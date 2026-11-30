@@ -50,10 +50,16 @@ def _address_id(client: TestClient, token: str) -> str:
 
 def _product_for_min_order() -> tuple[str, Decimal]:
     with SessionLocal() as db:
+        kor = db.query(Store).filter(Store.code == "QC-KOR").one()
         row = (
             db.query(Product, Inventory)
             .join(Inventory, Inventory.product_id == Product.id)
-            .filter(Product.is_active.is_(True), Product.price >= Decimal("99"), Inventory.quantity_on_hand >= 3)
+            .filter(
+                Product.is_active.is_(True),
+                Product.price >= Decimal("99"),
+                Inventory.store_id == kor.id,
+                Inventory.quantity_on_hand >= 3,
+            )
             .first()
         )
         assert row is not None, "need an in-stock product priced at least ₹99"
@@ -321,15 +327,14 @@ def test_overlapping_checkouts_sell_last_unit_once(client: TestClient) -> None:
     customer_a = _login(client, "customer@demo.quickcart.local")
     customer_b = _login(client, "customer2@demo.quickcart.local")
     with SessionLocal() as db:
-        store = db.query(Store).filter(Store.is_active.is_(True)).first()
-        assert store is not None
+        kor = db.query(Store).filter(Store.code == "QC-KOR").one()
         row = (
             db.query(Product, Inventory)
             .join(Inventory, Inventory.product_id == Product.id)
             .filter(
                 Product.is_active.is_(True),
                 Product.price >= Decimal("99"),
-                Inventory.store_id == store.id,
+                Inventory.store_id == kor.id,
             )
             .first()
         )
@@ -337,8 +342,12 @@ def test_overlapping_checkouts_sell_last_unit_once(client: TestClient) -> None:
         product, inv = row
         product_id = str(product.id)
         store_id = inv.store_id
-        original = inv.quantity_on_hand
-        inv.quantity_on_hand = 1
+        originals = {
+            other.store_id: other.quantity_on_hand
+            for other in db.query(Inventory).filter(Inventory.product_id == product.id).all()
+        }
+        for other in db.query(Inventory).filter(Inventory.product_id == product.id).all():
+            other.quantity_on_hand = 1 if other.store_id == kor.id else 0
         db.commit()
 
     def place(token: str) -> int:
@@ -364,17 +373,13 @@ def test_overlapping_checkouts_sell_last_unit_once(client: TestClient) -> None:
             codes = list(pool.map(place, (customer_a, customer_b)))
     finally:
         with SessionLocal() as db:
-            inv = (
-                db.query(Inventory)
-                .filter(Inventory.store_id == store_id, Inventory.product_id == uuid.UUID(product_id))
-                .one()
-            )
-            # One successful order consumes the unit. Restore seed on-hand plus that unit
-            # only when nobody bought it; otherwise leave the sale and top back up to original.
             sold = 1 if 201 in codes else 0
-            inv.quantity_on_hand = original - sold
-            if inv.quantity_on_hand < 0:
-                inv.quantity_on_hand = 0
+            rows = db.query(Inventory).filter(Inventory.product_id == uuid.UUID(product_id)).all()
+            for inv in rows:
+                restored = originals[inv.store_id]
+                if inv.store_id == store_id:
+                    restored -= sold
+                inv.quantity_on_hand = max(0, restored)
             db.commit()
 
     assert sorted(codes) == [201, 400], codes

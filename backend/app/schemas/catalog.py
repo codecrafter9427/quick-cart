@@ -16,6 +16,7 @@ class StoreOut(BaseModel):
     lat: Decimal
     lng: Decimal
     is_active: bool
+    is_open: bool = True
     delivery_eta_minutes: int
 
 
@@ -45,6 +46,7 @@ class ProductListItem(BaseModel):
     image_url: str | None = None
     category_id: UUID
     brand_id: UUID | None = None
+    available_quantity: int = 0
 
 
 class ProductImageOut(BaseModel):

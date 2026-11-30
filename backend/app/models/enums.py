@@ -9,6 +9,11 @@ class UserRole(str, enum.Enum):
     CUSTOMER = "customer"
     DELIVERY_PARTNER = "delivery_partner"
     ADMIN = "admin"
+    PICKER = "picker"
+    STORE_MANAGER = "store_manager"
+    INVENTORY_MANAGER = "inventory_manager"
+    SUPPORT_AGENT = "support_agent"
+    OPS_MANAGER = "ops_manager"
 
 
 class CouponDiscountType(str, enum.Enum):

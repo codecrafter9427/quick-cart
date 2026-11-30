@@ -73,8 +73,27 @@ class ApiClient(
         tokenStore.clear()
     }
 
-    suspend fun getHome(): HomeFeed = withContext(Dispatchers.IO) {
-        parseHome(request("GET", "/home", null, auth = true))
+    suspend fun getHome(storeId: String? = null): HomeFeed = withContext(Dispatchers.IO) {
+        val path = if (storeId.isNullOrBlank()) "/home" else "/home?store_id=${enc(storeId)}"
+        parseHome(request("GET", path, null, auth = true))
+    }
+
+    suspend fun listStores(): List<StoreInfo> = withContext(Dispatchers.IO) {
+        val arr = requestJsonArray("GET", "/stores", null, auth = true)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val row = arr.getJSONObject(i)
+                add(
+                    StoreInfo(
+                        id = row.getString("id"),
+                        name = row.getString("name"),
+                        code = row.getString("code"),
+                        addressText = row.getString("address_text"),
+                        deliveryEtaMinutes = row.optInt("delivery_eta_minutes", 15),
+                    ),
+                )
+            }
+        }
     }
 
     suspend fun searchProducts(

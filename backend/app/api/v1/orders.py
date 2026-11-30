@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.dependencies import AuthContext, get_auth_context, require_role
 from app.errors import http_error
 from app.db.session import get_db
-from app.models import Order, Payment, User
+from app.models import Order, OrderItem, Payment, User
 from app.models.enums import UserRole
+from app.services.access import allowed_store_ids
 from app.schemas.order import (
     OrderCreateBody,
     OrderItemOut,
@@ -20,6 +21,7 @@ from app.schemas.order import (
     OrderOut,
     PaymentOut,
     ReorderOut,
+    SubstitutionDecisionBody,
 )
 from app.schemas.delivery import OrderTrackingOut, TrackingEventOut
 from app.services.delivery import get_order_tracking
@@ -58,14 +60,18 @@ def _order_out(order: Order, *, customer_name: str | None = None) -> OrderOut:
         placed_at=order.placed_at,
         cancelled_at=order.cancelled_at,
         customer_name=customer_name,
+        order_number=order.order_number,
         items=[
             OrderItemOut(
+                id=i.id,
                 product_id=i.product_id,
                 product_name=i.product_name,
                 unit_label=i.unit_label,
                 unit_price=i.unit_price,
                 quantity=i.quantity,
                 line_total=i.line_total,
+                status=i.status,
+                fulfilled_quantity=i.fulfilled_quantity,
             )
             for i in order.items
         ],
@@ -130,6 +136,29 @@ def place_order(
     return _with_names(db, [order])[0]
 
 
+_STORE_STAFF = frozenset({UserRole.STORE_MANAGER.value, UserRole.PICKER.value})
+
+
+def _visible_orders(query, db: Session, auth: AuthContext):
+    if auth.role == UserRole.ADMIN.value:
+        return query
+    if auth.role in _STORE_STAFF:
+        allowed = allowed_store_ids(db, user_id=auth.user_id, role=auth.role)
+        if not allowed:
+            return query.filter(Order.id.is_(None))
+        return query.filter(Order.store_id.in_(allowed))
+    return query.filter(Order.user_id == auth.user_id)
+
+
+def _can_view_order(db: Session, auth: AuthContext, order: Order) -> bool:
+    if auth.role == UserRole.ADMIN.value:
+        return True
+    if auth.role in _STORE_STAFF:
+        allowed = allowed_store_ids(db, user_id=auth.user_id, role=auth.role)
+        return allowed is not None and order.store_id in allowed
+    return order.user_id == auth.user_id
+
+
 @router.get("", response_model=OrderListResponse)
 def list_orders(
     db: Session = Depends(get_db),
@@ -138,9 +167,7 @@ def list_orders(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
 ) -> OrderListResponse:
-    query = db.query(Order)
-    if auth.role != UserRole.ADMIN.value:
-        query = query.filter(Order.user_id == auth.user_id)
+    query = _visible_orders(db.query(Order), db, auth)
     if status_filter:
         query = query.filter(Order.status == status_filter)
 
@@ -174,7 +201,7 @@ def get_order(
     )
     if order is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "order_not_found", "Order not found")
-    if auth.role != UserRole.ADMIN.value and order.user_id != auth.user_id:
+    if not _can_view_order(db, auth, order):
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to view this order")
     return _with_names(db, [order])[0]
 
@@ -204,7 +231,7 @@ def order_tracking(
     order = db.query(Order).filter(Order.id == order_id).one_or_none()
     if order is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "order_not_found", "Order not found")
-    if auth.role != UserRole.ADMIN.value and order.user_id != auth.user_id:
+    if not _can_view_order(db, auth, order):
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to view this order")
 
     data = get_order_tracking(db, order_id)
@@ -226,6 +253,33 @@ def order_tracking(
             for e in data["events"]
         ],
     )
+
+
+@router.post("/{order_id}/items/{item_id}/substitution", response_model=OrderOut)
+def decide_substitution(
+    order_id: uuid.UUID,
+    item_id: uuid.UUID,
+    body: SubstitutionDecisionBody,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.CUSTOMER.value)),
+) -> OrderOut:
+    from app.services.picking import decide_substitution as apply_decision
+
+    apply_decision(
+        db,
+        order_id=order_id,
+        item_id=item_id,
+        user_id=auth.user_id,
+        decision=body.decision,
+    )
+    db.commit()
+    order = (
+        db.query(Order)
+        .options(joinedload(Order.items), joinedload(Order.payment))
+        .filter(Order.id == order_id)
+        .one()
+    )
+    return _with_names(db, [order])[0]
 
 
 @router.post("/{order_id}/reorder", response_model=ReorderOut)

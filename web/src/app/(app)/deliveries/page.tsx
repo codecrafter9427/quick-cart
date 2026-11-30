@@ -8,6 +8,7 @@ import { LoadingBlock } from "@/components/LoadingBlock";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBanner } from "@/components/StatusBanner";
 import {
+  apiFetch,
   apiFetchList,
   DeliveryAssignment,
   formatStatusLabel,
@@ -29,6 +30,7 @@ export default function DeliveriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +55,22 @@ export default function DeliveriesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function failDelivery(assignmentId: string) {
+    const reason = reasons[assignmentId] || "customer_unreachable";
+    setError(null);
+    setInfo(null);
+    try {
+      await apiFetch(`/admin/deliveries/${assignmentId}/fail`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      await load();
+      setInfo("Assignment marked failed. The order is back to packed and payment was not captured.");
+    } catch (e) {
+      setError(unavailableMessage(e, "Could not mark the delivery failed."));
+    }
+  }
 
   return (
     <div className="page">
@@ -79,7 +97,7 @@ export default function DeliveriesPage() {
                 <th>Partner</th>
                 <th>Assignment</th>
                 <th>Offered</th>
-                <th>Accepted</th>
+                <th>Estimate</th>
                 <th />
               </tr>
             </thead>
@@ -99,12 +117,32 @@ export default function DeliveriesPage() {
                     {row.offered_at ? new Date(row.offered_at).toLocaleString() : "—"}
                   </td>
                   <td className="text-xs text-[var(--muted)]">
-                    {row.accepted_at ? new Date(row.accepted_at).toLocaleString() : "—"}
+                    {row.eta_minutes != null ? `${row.eta_minutes} min estimate` : "—"}
+                    {row.route_sequence != null ? ` · stop ${row.route_sequence}` : ""}
+                    {row.failure_reason ? ` · ${row.failure_reason}` : ""}
                   </td>
                   <td className="text-right">
-                    <Link href={`/orders/${row.order_id}`} className="btn-ghost py-1 text-xs">
-                      Order
-                    </Link>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {row.status === "offered" || row.status === "accepted" || row.status === "in_progress" ? (
+                        <>
+                          <select
+                            className="input w-44"
+                            value={reasons[row.id] ?? "customer_unreachable"}
+                            onChange={(e) => setReasons((current) => ({ ...current, [row.id]: e.target.value }))}
+                          >
+                            <option value="customer_unreachable">Customer unreachable</option>
+                            <option value="partner_unavailable">Partner unavailable</option>
+                            <option value="damaged">Damaged</option>
+                          </select>
+                          <button type="button" className="btn-ops" onClick={() => void failDelivery(row.id)}>
+                            Mark failed
+                          </button>
+                        </>
+                      ) : null}
+                      <Link href={`/orders/${row.order_id}`} className="btn-ghost py-1 text-xs">
+                        Order
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

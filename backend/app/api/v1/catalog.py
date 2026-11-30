@@ -25,12 +25,13 @@ from app.schemas.catalog import (
     ProductListItem,
     StoreOut,
 )
+from app.services.fulfillment import resolve_browse_store
 from app.services.inventory import available_quantity
 
 router = APIRouter(tags=["catalog"])
 
 
-def _product_item(p: Product) -> ProductListItem:
+def _product_item(p: Product, available: int = 0) -> ProductListItem:
     return ProductListItem(
         id=p.id,
         name=p.name,
@@ -43,7 +44,19 @@ def _product_item(p: Product) -> ProductListItem:
         image_url=p.image_url,
         category_id=p.category_id,
         brand_id=p.brand_id,
+        available_quantity=available,
     )
+
+
+def _stock_map(db: Session, store_id: uuid.UUID, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    if not product_ids:
+        return {}
+    rows = (
+        db.query(Inventory)
+        .filter(Inventory.store_id == store_id, Inventory.product_id.in_(product_ids))
+        .all()
+    )
+    return {row.product_id: available_quantity(row) for row in rows}
 
 
 @router.get("/stores", response_model=list[StoreOut])
@@ -94,6 +107,7 @@ def list_brands(
 def list_products(
     db: Session = Depends(get_db),
     _auth: AuthContext = Depends(get_auth_context),
+    store_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     brand_id: uuid.UUID | None = None,
     q: str | None = None,
@@ -102,7 +116,12 @@ def list_products(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ) -> PaginatedProducts:
-    query = db.query(Product).filter(Product.is_active.is_(True))
+    store = resolve_browse_store(db, store_id)
+    query = (
+        db.query(Product)
+        .join(Inventory, Inventory.product_id == Product.id)
+        .filter(Inventory.store_id == store.id, Product.is_active.is_(True))
+    )
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
     if brand_id is not None:
@@ -122,8 +141,9 @@ def list_products(
         query = query.order_by(Product.name)
 
     rows = query.offset((page - 1) * page_size).limit(page_size).all()
+    stock = _stock_map(db, store.id, [p.id for p in rows])
     return PaginatedProducts(
-        items=[_product_item(p) for p in rows],
+        items=[_product_item(p, stock.get(p.id, 0)) for p in rows],
         page=page,
         page_size=page_size,
         total=total,
@@ -135,21 +155,19 @@ def get_product(
     product_id: uuid.UUID,
     db: Session = Depends(get_db),
     _auth: AuthContext = Depends(get_auth_context),
+    store_id: uuid.UUID | None = None,
 ) -> ProductDetail:
     product = db.query(Product).filter(Product.id == product_id, Product.is_active.is_(True)).one_or_none()
     if product is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "product_not_found", "Product not found")
 
-    store = db.query(Store).filter(Store.is_active.is_(True)).order_by(Store.created_at).first()
-    avail = 0
-    if store is not None:
-        inv = (
-            db.query(Inventory)
-            .filter(Inventory.store_id == store.id, Inventory.product_id == product.id)
-            .one_or_none()
-        )
-        if inv is not None:
-            avail = available_quantity(inv)
+    store = resolve_browse_store(db, store_id)
+    inv = (
+        db.query(Inventory)
+        .filter(Inventory.store_id == store.id, Inventory.product_id == product.id)
+        .one_or_none()
+    )
+    avail = available_quantity(inv) if inv is not None else 0
 
     images = (
         db.query(ProductImage)
@@ -169,13 +187,12 @@ def get_product(
         .all()
     )
 
-    base = _product_item(product)
+    base = _product_item(product, avail)
     return ProductDetail(
         **base.model_dump(),
         description=product.description,
         images=[ProductImageOut(url=i.url, sort_order=i.sort_order) for i in images],
         related=[_product_item(r) for r in related],
-        available_quantity=avail,
     )
 
 
@@ -189,8 +206,9 @@ DEMO_BANNERS = [
 def home(
     db: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
+    store_id: uuid.UUID | None = None,
 ) -> HomeResponse:
-    store = db.query(Store).filter(Store.is_active.is_(True)).order_by(Store.created_at).first()
+    store = resolve_browse_store(db, store_id)
     categories = (
         db.query(Category)
         .filter(Category.is_active.is_(True))
@@ -231,11 +249,16 @@ def home(
     if not freq:
         freq = trending[:8]
 
+    stock = _stock_map(db, store.id, [p.id for p in (*trending, *offers, *freq)])
+
+    def in_stock(items: list[Product]) -> list[ProductListItem]:
+        return [_product_item(p, stock[p.id]) for p in items if stock.get(p.id, 0) > 0]
+
     return HomeResponse(
-        store=StoreOut.model_validate(store, from_attributes=True) if store else None,
+        store=StoreOut.model_validate(store, from_attributes=True),
         categories=[CategoryOut.model_validate(c, from_attributes=True) for c in categories],
         banners=DEMO_BANNERS,
-        trending=[_product_item(p) for p in trending],
-        special_offers=[_product_item(p) for p in offers],
-        frequently_purchased=[_product_item(p) for p in freq],
+        trending=in_stock(trending),
+        special_offers=in_stock(offers),
+        frequently_purchased=in_stock(freq),
     )

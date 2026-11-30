@@ -143,6 +143,23 @@ export default function OrderDetailPage() {
     }
   }
 
+  async function autoAssign() {
+    if (!order) return;
+    setOpsError(null);
+    setOpsInfo(null);
+    setAssigning(true);
+    try {
+      await apiFetch(`/admin/orders/${order.id}/auto-assign`, { method: "POST" });
+      await loadOrder();
+      setOpsInfo("Offered to the available partner with the lightest workload.");
+      await loadTracking();
+    } catch (e) {
+      setOpsError(unavailableMessage(e, "Could not auto-assign a partner."));
+    } finally {
+      setAssigning(false);
+    }
+  }
+
   async function cancelOrder() {
     if (!order) return;
     setOpsError(null);
@@ -277,6 +294,14 @@ export default function OrderDetailPage() {
                     onClick={() => void assignPartner()}
                   >
                     {assigning ? "Assigning…" : "Assign rider"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ops sm:mb-0"
+                    disabled={assigning}
+                    onClick={() => void autoAssign()}
+                  >
+                    {assigning ? "Assigning…" : "Auto-assign"}
                   </button>
                 </div>
               )}

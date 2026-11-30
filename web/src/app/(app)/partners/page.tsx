@@ -71,6 +71,7 @@ export default function PartnersPage() {
                 <th>Vehicle</th>
                 <th>Availability</th>
                 <th className="text-right">Rating</th>
+                <th className="text-right">Open</th>
                 <th className="text-right">Deliveries</th>
               </tr>
             </thead>
@@ -91,6 +92,7 @@ export default function PartnersPage() {
                   <td className="mono text-right">
                     {p.rating != null ? Number(p.rating).toFixed(1) : "—"}
                   </td>
+                  <td className="mono text-right">{p.active_assignments ?? 0}</td>
                   <td className="mono text-right">{p.total_deliveries ?? 0}</td>
                 </tr>
               ))}

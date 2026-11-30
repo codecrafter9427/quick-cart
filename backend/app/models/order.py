@@ -50,6 +50,9 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    order_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    slot_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    slot_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     payment: Mapped["Payment | None"] = relationship(back_populates="order", uselist=False)
@@ -75,6 +78,13 @@ class OrderItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending", server_default="pending")
+    fulfilled_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    substituted_product_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("products.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     order: Mapped[Order] = relationship(back_populates="items")
 
@@ -94,5 +104,6 @@ class Payment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     provider: Mapped[str] = mapped_column(String(64), nullable=False, default="demo_pay")
     provider_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    refunded_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0"), server_default="0")
 
     order: Mapped[Order] = relationship(back_populates="payment")

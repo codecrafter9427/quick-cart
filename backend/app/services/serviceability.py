@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import uuid
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -22,11 +23,6 @@ def _haversine_km(lat1: Decimal, lng1: Decimal, lat2: Decimal, lng2: Decimal) ->
     return 2 * radius * math.asin(math.sqrt(a))
 
 
-def _postal_codes(store: Store) -> set[str]:
-    raw = store.service_postal_codes or ""
-    return {part.strip() for part in raw.split(",") if part.strip()}
-
-
 def address_is_serviceable(
     db: Session,
     *,
@@ -34,11 +30,20 @@ def address_is_serviceable(
     lat: Decimal | None,
     lng: Decimal | None,
 ) -> bool:
-    store = db.query(Store).filter(Store.is_active.is_(True)).order_by(Store.code).first()
-    if store is None:
-        return False
-    if postal_code.strip() in _postal_codes(store):
-        return True
-    if lat is not None and lng is not None:
-        return _haversine_km(lat, lng, store.lat, store.lng) <= SERVICE_RADIUS_KM
-    return False
+    from app.models import Address
+    from app.services.fulfillment import store_covers
+
+    probe = Address(
+        user_id=uuid.UUID(int=0),
+        label="probe",
+        line1="probe",
+        city="probe",
+        state="probe",
+        postal_code=postal_code,
+        lat=lat,
+        lng=lng,
+        is_default=False,
+        is_serviceable=False,
+    )
+    stores = db.query(Store).filter(Store.is_active.is_(True)).all()
+    return any(store_covers(db, store, probe) for store in stores)

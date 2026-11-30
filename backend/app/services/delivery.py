@@ -20,6 +20,7 @@ from app.models import (
     Order,
     OrderItem,
     Payment,
+    Store,
     User,
 )
 from app.models.enums import (
@@ -31,9 +32,13 @@ from app.models.enums import (
 )
 from app.services.audit import record_audit
 from app.services.order_fsm import ACTIVE_ASSIGNMENT_STATUSES, is_valid_transition
+from app.services.serviceability import _haversine_km
 
 # Demo partner payout: flat ₹30 per completed delivery (not a real payout integration).
 PARTNER_FEE_PER_DELIVERY = Decimal("30.00")
+MAX_OPEN_ASSIGNMENTS = 3
+TRAVEL_MINUTES_PER_KM = 3
+FAILURE_REASONS = frozenset({"partner_unavailable", "customer_unreachable", "damaged"})
 
 
 def get_partner_for_user(db: Session, user_id: uuid.UUID) -> DeliveryPartner:
@@ -97,6 +102,7 @@ def _add_tracking_event(
     lat: Decimal | None,
     lng: Decimal | None,
     note: str | None,
+    is_simulated: bool = True,
 ) -> DeliveryTrackingEvent:
     ev = DeliveryTrackingEvent(
         assignment_id=assignment_id,
@@ -104,10 +110,38 @@ def _add_tracking_event(
         lat=lat,
         lng=lng,
         note=note,
-        is_simulated=True,
+        is_simulated=is_simulated,
     )
     db.add(ev)
     return ev
+
+
+def _open_assignment_count(db: Session, partner_id: uuid.UUID) -> int:
+    return (
+        db.query(DeliveryAssignment)
+        .filter(
+            DeliveryAssignment.partner_id == partner_id,
+            DeliveryAssignment.status.in_(ACTIVE_ASSIGNMENT_STATUSES),
+        )
+        .count()
+    )
+
+
+def _estimate_eta(db: Session, order: Order) -> tuple[int, Decimal | None]:
+    """Prep minutes plus a straight-line travel estimate. This is not live traffic."""
+    store = db.query(Store).filter(Store.id == order.store_id).one_or_none()
+    address = db.query(Address).filter(Address.id == order.address_id).one_or_none()
+    prep = store.delivery_eta_minutes if store is not None else 15
+    if (
+        store is None
+        or address is None
+        or address.lat is None
+        or address.lng is None
+    ):
+        return prep, None
+    km = _haversine_km(store.lat, store.lng, address.lat, address.lng)
+    travel = int(round(km * TRAVEL_MINUTES_PER_KM))
+    return prep + travel, Decimal(str(round(km, 2)))
 
 
 def assign_partner(
@@ -147,6 +181,7 @@ def assign_partner(
         )
 
     now = datetime.now(timezone.utc)
+    eta_minutes, eta_distance = _estimate_eta(db, order)
     assignment = DeliveryAssignment(
         order_id=order.id,
         partner_id=partner.id,
@@ -154,6 +189,8 @@ def assign_partner(
         offered_at=now,
         accepted_at=None,
         completed_at=None,
+        eta_minutes=eta_minutes,
+        eta_distance_km=eta_distance,
     )
     db.add(assignment)
     order.status = OrderStatus.ASSIGNED.value
@@ -169,6 +206,164 @@ def assign_partner(
     db.commit()
     db.refresh(assignment)
     return assignment
+
+
+def auto_assign_partner(db: Session, *, order_id: uuid.UUID, actor_user_id: uuid.UUID) -> DeliveryAssignment:
+    """Offer the packed order to the available partner with the fewest open assignments."""
+    partners = (
+        db.query(DeliveryPartner)
+        .filter(DeliveryPartner.is_available.is_(True))
+        .order_by(DeliveryPartner.id)
+        .all()
+    )
+    ranked = sorted(
+        ((partner, _open_assignment_count(db, partner.id)) for partner in partners),
+        key=lambda row: (row[1], str(row[0].id)),
+    )
+    for partner, open_count in ranked:
+        if open_count >= MAX_OPEN_ASSIGNMENTS:
+            continue
+        return assign_partner(
+            db,
+            order_id=order_id,
+            partner_id=partner.id,
+            actor_user_id=actor_user_id,
+        )
+    raise http_error(
+        status.HTTP_400_BAD_REQUEST,
+        "no_available_partner",
+        "No available partner is under the open-assignment limit",
+    )
+
+
+def fail_assignment(
+    db: Session,
+    *,
+    assignment_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+    partner_user_id: uuid.UUID | None = None,
+) -> DeliveryAssignment:
+    if reason not in FAILURE_REASONS:
+        raise http_error(
+            status.HTTP_400_BAD_REQUEST,
+            "invalid_failure_reason",
+            "Reason must be partner_unavailable, customer_unreachable, or damaged",
+        )
+    assignment = db.query(DeliveryAssignment).filter(DeliveryAssignment.id == assignment_id).one_or_none()
+    if assignment is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "assignment_not_found", "Assignment not found")
+    if partner_user_id is not None:
+        partner = get_partner_for_user(db, partner_user_id)
+        if assignment.partner_id != partner.id:
+            raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not your assignment")
+    if assignment.status == DeliveryAssignmentStatus.FAILED.value:
+        return assignment
+    if assignment.status not in ACTIVE_ASSIGNMENT_STATUSES:
+        raise http_error(
+            status.HTTP_400_BAD_REQUEST,
+            "invalid_assignment_state",
+            "Only an open assignment can be marked failed",
+            {"status": assignment.status},
+        )
+    order = _get_order(db, assignment.order_id)
+    if order.status == OrderStatus.DELIVERED.value:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "already_delivered", "A delivered order cannot be failed")
+    assignment.status = DeliveryAssignmentStatus.FAILED.value
+    assignment.failure_reason = reason
+    if order.status in (
+        OrderStatus.ASSIGNED.value,
+        OrderStatus.PICKED_UP.value,
+        OrderStatus.OUT_FOR_DELIVERY.value,
+    ):
+        order.status = OrderStatus.PACKED.value
+    record_audit(
+        db,
+        actor_user_id=actor_user_id,
+        action="delivery.failed",
+        entity_type="delivery_assignment",
+        entity_id=assignment.id,
+        details={"order_id": str(order.id), "reason": reason},
+    )
+    db.commit()
+    db.refresh(assignment)
+    return assignment
+
+
+def batch_assign(
+    db: Session,
+    *,
+    partner_id: uuid.UUID,
+    order_ids: list[uuid.UUID],
+    actor_user_id: uuid.UUID,
+) -> list[DeliveryAssignment]:
+    """Assign several packed orders to one partner in nearest-neighbor sequence."""
+    if len(order_ids) < 2:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "batch_too_small", "A batch needs at least two orders")
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.id == partner_id).one_or_none()
+    if partner is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "partner_not_found", "Delivery partner not found")
+    if not partner.is_available:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "partner_unavailable", "Delivery partner is not available")
+    orders = [_get_order(db, order_id) for order_id in order_ids]
+    for order in orders:
+        if order.status != OrderStatus.PACKED.value:
+            raise http_error(
+                status.HTTP_400_BAD_REQUEST,
+                "order_not_assignable",
+                "Every batched order must be packed",
+                {"order_id": str(order.id), "status": order.status},
+            )
+        if _get_active_assignment(db, order.id) is not None:
+            raise http_error(status.HTTP_409_CONFLICT, "assignment_exists", "Order already has a delivery assignment")
+    open_count = _open_assignment_count(db, partner.id)
+    if open_count + len(orders) > MAX_OPEN_ASSIGNMENTS:
+        raise http_error(
+            status.HTTP_400_BAD_REQUEST,
+            "partner_at_capacity",
+            "Partner would exceed the open-assignment limit",
+        )
+    sequenced = _nearest_neighbor(db, orders)
+    batch_id = uuid.uuid4()
+    created: list[DeliveryAssignment] = []
+    for index, order in enumerate(sequenced, start=1):
+        assignment = assign_partner(
+            db,
+            order_id=order.id,
+            partner_id=partner.id,
+            actor_user_id=actor_user_id,
+        )
+        assignment.batch_id = batch_id
+        assignment.route_sequence = index
+        db.commit()
+        db.refresh(assignment)
+        created.append(assignment)
+    return created
+
+
+def _nearest_neighbor(db: Session, orders: list[Order]) -> list[Order]:
+    store = db.query(Store).filter(Store.id == orders[0].store_id).one()
+    addresses = {
+        row.id: row
+        for row in db.query(Address).filter(Address.id.in_([order.address_id for order in orders])).all()
+    }
+    remaining = list(orders)
+    current_lat, current_lng = store.lat, store.lng
+    ordered: list[Order] = []
+    while remaining:
+        def distance(order: Order) -> float:
+            address = addresses.get(order.address_id)
+            if address is None or address.lat is None or address.lng is None:
+                return 1e9
+            return _haversine_km(current_lat, current_lng, address.lat, address.lng)
+
+        nxt = min(remaining, key=distance)
+        ordered.append(nxt)
+        remaining.remove(nxt)
+        address = addresses.get(nxt.address_id)
+        if address is not None and address.lat is not None and address.lng is not None:
+            current_lat, current_lng = address.lat, address.lng
+    return ordered
 
 
 def accept_assignment(db: Session, *, assignment_id: uuid.UUID, partner_user_id: uuid.UUID) -> DeliveryAssignment:
@@ -244,6 +439,7 @@ def partner_update_delivery_status(
     lat: Decimal | None,
     lng: Decimal | None,
     note: str | None,
+    proof_photo_url: str | None = None,
 ) -> DeliveryAssignment:
     partner = get_partner_for_user(db, partner_user_id)
     assignment = (
@@ -290,6 +486,7 @@ def partner_update_delivery_status(
             {"current": order.status, "requested": status_value},
         )
 
+    device_fix = lat is not None and lng is not None
     sim_lat, sim_lng = simulated_coords(address)
     event_lat = lat if lat is not None else sim_lat
     event_lng = lng if lng is not None else sim_lng
@@ -307,6 +504,10 @@ def partner_update_delivery_status(
             if payment.status == PaymentStatus.PENDING.value:
                 payment.status = PaymentStatus.CAPTURED.value
                 payment.provider_ref = payment.provider_ref or f"cod-{order.id.hex[:12]}"
+        if note:
+            assignment.proof_note = note
+        if proof_photo_url:
+            assignment.proof_photo_url = proof_photo_url
 
     _add_tracking_event(
         db,
@@ -315,6 +516,7 @@ def partner_update_delivery_status(
         lat=event_lat,
         lng=event_lng,
         note=note or "Simulated GPS ping",
+        is_simulated=not device_fix,
     )
 
     record_audit(
@@ -434,6 +636,11 @@ def assignment_detail_payload(
         "offered_at": assignment.offered_at,
         "accepted_at": assignment.accepted_at,
         "completed_at": assignment.completed_at,
+        "eta_minutes": assignment.eta_minutes,
+        "eta_distance_km": assignment.eta_distance_km,
+        "route_sequence": assignment.route_sequence,
+        "failure_reason": assignment.failure_reason,
+        "proof_note": assignment.proof_note,
         "order": {
             "id": order.id,
             "status": order.status,

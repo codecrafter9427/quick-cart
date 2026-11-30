@@ -23,8 +23,24 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     lat: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
     lng: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    capacity_orders: Mapped[int] = mapped_column(Integer, nullable=False, default=500, server_default="500")
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata", server_default="Asia/Kolkata")
     delivery_eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
     service_postal_codes: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+
+class StoreServiceArea(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "store_service_areas"
+    __table_args__ = (UniqueConstraint("store_id", "postal_code", name="uq_store_service_areas_store_postal"),)
+
+    store_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("stores.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    postal_code: Mapped[str] = mapped_column(String(16), nullable=False)
 
 
 class Inventory(Base, UUIDPrimaryKeyMixin, TimestampMixin):

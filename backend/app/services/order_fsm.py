@@ -64,8 +64,11 @@ def advance_order_status(
     actor_user_id: uuid.UUID,
     actor_role: str,
 ) -> Order:
-    """Admin-only prep transitions (placed→confirmed→picking→packed)."""
-    if actor_role != UserRole.ADMIN.value:
+    """Prep transitions. Admin covers the whole prep path. A picker may only pick and pack."""
+    if actor_role == UserRole.PICKER.value:
+        if new_status not in (OrderStatus.PICKING.value, OrderStatus.PACKED.value):
+            raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Picker cannot set that status")
+    elif actor_role != UserRole.ADMIN.value:
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Only admin may advance order prep status")
 
     order = db.query(Order).filter(Order.id == order_id).one_or_none()

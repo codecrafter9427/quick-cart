@@ -10,10 +10,13 @@ const PRIMARY_NAV: NavItem[] = [
   { href: "/", label: "Overview", enabled: true },
   { href: "/products", label: "Products", enabled: true },
   { href: "/inventory", label: "Inventory", enabled: true },
+  { href: "/stores", label: "Stores", enabled: true },
   { href: "/orders", label: "Orders", enabled: true },
+  { href: "/pick", label: "Picking", enabled: true },
   { href: "/deliveries", label: "Deliveries", enabled: true },
   { href: "/partners", label: "Partners", enabled: true },
   { href: "/ai", label: "AI", enabled: true },
+  { href: "/support", label: "Support", enabled: true },
 ];
 
 const COMING_SOON: NavItem[] = [

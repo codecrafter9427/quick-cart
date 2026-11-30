@@ -17,12 +17,14 @@ from app.schemas.delivery import (
     AssignmentListResponse,
     AvailabilityBody,
     EarningsOut,
+    FailureBody,
     PartnerMeOut,
     PartnerStatusBody,
 )
 from app.services.delivery import (
     accept_assignment,
     assignment_detail_payload,
+    fail_assignment,
     get_partner_for_user,
     partner_earnings,
     partner_profile_summary,
@@ -132,8 +134,31 @@ def partner_status_update(
         lat=body.lat,
         lng=body.lng,
         note=body.note,
+        proof_photo_url=body.proof_photo_url,
     )
     return _detail_out(db, assignment)
+
+
+@router.post("/assignments/{assignment_id}/fail")
+def partner_fail(
+    assignment_id: uuid.UUID,
+    body: FailureBody,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.DELIVERY_PARTNER.value)),
+) -> dict:
+    assignment = fail_assignment(
+        db,
+        assignment_id=assignment_id,
+        actor_user_id=auth.user_id,
+        reason=body.reason,
+        partner_user_id=auth.user_id,
+    )
+    return {
+        "assignment_id": str(assignment.id),
+        "status": assignment.status,
+        "failure_reason": assignment.failure_reason,
+        "order_id": str(assignment.order_id),
+    }
 
 
 @router.get("/history", response_model=AssignmentListResponse)

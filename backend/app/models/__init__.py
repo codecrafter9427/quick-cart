@@ -1,5 +1,6 @@
 """ORM models — import all for Alembic metadata registration."""
 
+from app.models.access import RolePermission, UserStoreAccess
 from app.models.address import Address
 from app.models.audit_log import AuditLog
 from app.models.cart import Cart, CartItem
@@ -16,14 +17,18 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.idempotency import IdempotencyRecord
+from app.models.job import BackgroundJob
 from app.models.notification import Notification
 from app.models.order import Order, OrderItem, Payment
 from app.models.partner import DeliveryPartner
-from app.models.store import Inventory, InventoryMovement, Store
+from app.models.picking import PickSession
+from app.models.store import Inventory, InventoryMovement, Store, StoreServiceArea
+from app.models.support import RefundLedgerEntry, SupportTicket, TicketMessage
 from app.models.user import CustomerProfile, User
 
 __all__ = [
     "Address",
+    "BackgroundJob",
     "AuditLog",
     "Brand",
     "Cart",
@@ -48,9 +53,16 @@ __all__ = [
     "Payment",
     "PaymentMethod",
     "PaymentStatus",
+    "PickSession",
     "Product",
     "ProductImage",
+    "RefundLedgerEntry",
+    "SupportTicket",
+    "TicketMessage",
+    "RolePermission",
     "Store",
+    "StoreServiceArea",
     "User",
+    "UserStoreAccess",
     "UserRole",
 ]

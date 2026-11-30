@@ -601,6 +601,9 @@ def main() -> None:
     with SessionLocal() as session:
         seed(session)
         ensure_m3_demo_order(session)
+        from app.services.platform_seed import ensure_platform
+
+        ensure_platform(session)
 
 
 if __name__ == "__main__":

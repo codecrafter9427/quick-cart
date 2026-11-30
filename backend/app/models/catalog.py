@@ -59,6 +59,7 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_trending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    barcode: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
 
     category: Mapped[Category] = relationship(back_populates="products")
     brand: Mapped[Brand | None] = relationship(back_populates="products")

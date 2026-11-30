@@ -6,6 +6,7 @@ from app.api.v1 import (
     addresses,
     admin_catalog,
     admin_ops,
+    admin_stores,
     ai,
     auth,
     cart,
@@ -14,7 +15,9 @@ from app.api.v1 import (
     delivery,
     me,
     orders,
+    picker,
     search,
+    tickets,
 )
 
 api_router = APIRouter()
@@ -26,7 +29,10 @@ api_router.include_router(addresses.router)
 api_router.include_router(cart.router)
 api_router.include_router(coupons.router)
 api_router.include_router(orders.router)
+api_router.include_router(picker.router)
 api_router.include_router(admin_catalog.router)
 api_router.include_router(admin_ops.router)
+api_router.include_router(admin_stores.router)
 api_router.include_router(delivery.router)
+api_router.include_router(tickets.router)
 api_router.include_router(ai.router)
