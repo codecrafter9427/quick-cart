@@ -1,6 +1,6 @@
 # QuickCart
 
-Portfolio quick-commerce MVP: single dark store, customer ordering, delivery partners, and admin ops — built as an original product alongside Inventory AI patterns (FastAPI, Alembic, demo JWT auth, consistent error shape).
+Portfolio quick-commerce MVP: single dark store, customer ordering, delivery partners, and admin ops — original branding and implementation (not a Blinkit clone). Local-first; **no paid APIs**.
 
 ## Architecture
 
@@ -9,15 +9,18 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 | API | FastAPI + SQLAlchemy 2.0 + Alembic | **8006** |
 | Database | PostgreSQL 16 | **5438** (host) |
 | Admin web | Next.js 15 + Tailwind | **3006** |
-| Mobile | Kotlin + Jetpack Compose (customer + delivery apps) | M2–M3 |
+| Customer mobile | Kotlin + Jetpack Compose | Android Studio |
+| Delivery mobile | Kotlin + Jetpack Compose | Android Studio |
 
-**Milestone 4 (current):** `AIProvider` with offline `DemoAIProvider`, optional local Ollama, `/api/v1/ai/*` customer + admin + ops insights (draft replenishment requires confirmation; AI never mutates stock).
+**Milestone 5 (current, `0.5.0-m5`):** Quality polish — CI, customer Android shopping app, admin UI/brand polish, meta/health checks, SECURITY notes, fuller demo script.
 
-**Milestone 3:** Order lifecycle FSM, admin assign/cancel, delivery partner APIs, simulated customer tracking. Partner earnings demo: flat ₹30 per completed delivery.
-
-**Milestone 2:** Catalog, search, addresses, cart with server-side pricing, coupons, transactional checkout/orders (idempotency, inventory lock), thin admin catalog APIs.
-
-**Milestone 1:** Full relational schema, demo auth, seed data, health/readiness, `/api/v1/me`.
+| Milestone | Focus |
+|-----------|--------|
+| M1 | Schema, demo JWT, seed |
+| M2 | Catalog, cart, checkout, admin catalog APIs |
+| M3 | Order FSM, delivery partner APIs + Android, admin assign |
+| M4 | DemoAI + optional Ollama, admin AI console |
+| M5 | CI, polish, customer Android, docs |
 
 ## Quick start
 
@@ -35,7 +38,7 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy ..\.env.example .env   # or use provided .env
+copy ..\.env.example .env
 alembic upgrade head
 python seed.py
 uvicorn app.main:app --host 0.0.0.0 --port 8006 --reload
@@ -50,37 +53,38 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3006 — login `admin@demo.quickcart.local` / `demo-password`.
+Open http://localhost:3006 — `admin@demo.quickcart.local` / `demo-password`.
 
-### 4. Smoke checks
+### 4. Mobile apps (Android Studio)
 
-- `GET http://localhost:8006/health`
-- `GET http://localhost:8006/ready` (needs DB)
-- `POST http://localhost:8006/api/v1/auth/demo-login` with `admin@demo.quickcart.local` / `demo-password`
+- Customer: open `mobile-customer/` — emulator API `http://10.0.2.2:8006/api/v1`
+- Delivery: open `mobile-delivery/` — same API base
+
+### 5. Smoke / docs
+
+- Health: `GET http://localhost:8006/health`
+- Ready: `GET http://localhost:8006/ready`
+- Meta: `GET http://localhost:8006/api/v1/meta`
 - OpenAPI: http://localhost:8006/docs
-
-### 5. Tests
 
 ```powershell
 cd backend
 pytest tests/ -q
 ```
 
-Optional smoke (API must be running on 8006):
-
-```powershell
-python scripts/smoke_m2_order.py
-python scripts/smoke_m3_delivery.py
-```
-
-Requires migrated + seeded database.
-
 ## Demo credentials
 
-All demo users use password `demo-password`. See [DEMO.md](DEMO.md).
+Password for all: `demo-password`
+
+| Role | Email |
+|------|-------|
+| Admin | `admin@demo.quickcart.local` |
+| Customer | `customer@demo.quickcart.local` |
+| Rider | `rider@demo.quickcart.local` |
 
 ## Docs
 
-- [DEMO.md](DEMO.md) — demo walkthrough
-- [MVP_SPEC.md](MVP_SPEC.md) — product spec and M1 acceptance
-- [docs/er-diagram.md](docs/er-diagram.md) — entity relationship diagram
+- [DEMO.md](DEMO.md) — end-to-end demo script
+- [MVP_SPEC.md](MVP_SPEC.md) — acceptance criteria
+- [SECURITY.md](SECURITY.md) — portfolio security notes
+- [docs/er-diagram.md](docs/er-diagram.md) — ER diagram

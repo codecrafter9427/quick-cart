@@ -1,0 +1,63 @@
+name: quick-cart-ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: quickcart
+          POSTGRES_PASSWORD: quickcart
+          POSTGRES_DB: quickcart
+        ports:
+          - 5438:5432
+        options: >-
+          --health-cmd "pg_isready -U quickcart -d quickcart"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://quickcart:quickcart@localhost:5438/quickcart
+      JWT_SECRET: ci-demo-secret
+      DEMO_MODE: "true"
+      AI_PROVIDER: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Migrate + seed
+        run: |
+          alembic upgrade head
+          python seed.py
+      - name: Pytest
+        run: pytest tests -q
+
+  web-lint-typecheck:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck

@@ -1,6 +1,8 @@
-# QuickCart Admin (M3 + M4 AI)
+# QuickCart Admin (M3 + M4 AI · M5 UI polish)
 
 Next.js 15 admin console for the QuickCart portfolio MVP — demo JWT login, catalog, orders, inventory, delivery partners, fulfillment ops, and on-demand AI insights against the FastAPI backend.
+
+**M5 polish:** brand-first login (teal/lime), KPI cards with last-refreshed and deep links, sticky table headers, clearer empty/error states, focus rings, and light motion — no API contract changes.
 
 ## Prerequisites
 

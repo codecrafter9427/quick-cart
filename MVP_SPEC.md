@@ -46,7 +46,7 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 - [x] Pricing: min order ₹99, delivery ₹29 (&lt; ₹399 subtotal), tax 5%, coupon rules
 - [x] `POST /orders` idempotency + inventory `FOR UPDATE` + audit
 - [x] Pytest `tests/test_m2_cart_orders.py`
-- [ ] Admin Next.js on 3006 — **M2 UI (follow-on)**
+- [x] Admin Next.js on 3006 — login, catalog, orders, inventory (M2+); AI console (M4); UI polish (M5)
 
 ## M3 order lifecycle FSM
 
@@ -90,3 +90,14 @@ Partner payout (demo only): **₹30** flat per completed delivery (`GET /deliver
 - [x] Standard envelope: `{ result, explanation, sources, requires_confirmation }`
 - [x] AI rate limit via `enforce_ai_rate_limit`
 - [x] Pytest `tests/test_m4_ai.py`
+
+## M5 quality & polish
+
+- [x] GitHub Actions CI (Postgres migrate/seed/pytest + web lint/typecheck)
+- [x] Version `0.5.0-m5`; `GET /api/v1/meta`
+- [x] Customer Android app (`mobile-customer`) — home/search/cart/checkout/orders/tracking
+- [x] Delivery Android app (`mobile-delivery`) — partner ops
+- [x] Admin brand-first login + dashboard/table polish
+- [x] `SECURITY.md` portfolio notes
+- [x] Pytest `tests/test_m5_quality.py`
+- [x] Expanded `DEMO.md` end-to-end script

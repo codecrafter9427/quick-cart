@@ -20,7 +20,7 @@ from app.errors import (
     validation_exception_handler,
 )
 from app.middleware import RequestContextMiddleware
-from app.schemas.common import HealthResponse, ReadyResponse
+from app.schemas.common import HealthResponse, MetaResponse, ReadyResponse
 from app.startup_checks import validate_settings_for_runtime
 
 logging.basicConfig(
@@ -33,7 +33,10 @@ validate_settings_for_runtime(settings)
 
 app = FastAPI(
     title="QuickCart",
-    description="Quick-commerce portfolio MVP — Milestone 2: catalog, cart, checkout, and orders.",
+    description=(
+        "Quick-commerce portfolio MVP — Milestone 5: quality polish, CI, "
+        "customer + delivery Android apps, admin AI console."
+    ),
     version=__version__,
 )
 
@@ -57,6 +60,16 @@ app.include_router(api_router, prefix="/api/v1")
 @app.get("/health", response_model=HealthResponse, tags=["health"])
 async def health() -> HealthResponse:
     return HealthResponse(status="ok", service="quickcart", version=__version__)
+
+
+@app.get("/api/v1/meta", response_model=MetaResponse, tags=["health"])
+async def meta() -> MetaResponse:
+    return MetaResponse(
+        version=__version__,
+        milestone="m5",
+        demo_mode=settings.demo_mode,
+        ai_provider=settings.ai_provider,
+    )
 
 
 @app.get("/ready", response_model=ReadyResponse, tags=["health"])

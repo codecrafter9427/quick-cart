@@ -31,6 +31,15 @@ class ReadyResponse(BaseModel):
     database: str = "ok"
 
 
+class MetaResponse(BaseModel):
+    service: str = "quickcart"
+    version: str = __version__
+    milestone: str = "m5"
+    demo_mode: bool = True
+    ai_provider: str = "demo"
+    api_prefix: str = "/api/v1"
+
+
 class DemoLoginRequest(BaseModel):
     email: str = Field(..., examples=["admin@demo.quickcart.local"])
     password: str = Field(..., examples=["demo-password"])

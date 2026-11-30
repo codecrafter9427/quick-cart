@@ -46,57 +46,73 @@ export default function LoginPage() {
       });
       router.push("/");
     } catch {
-      setError("Cannot reach API. Start the QuickCart backend (uvicorn on :8006) and try again.");
+      setError(
+        "Cannot reach API. Start the QuickCart backend (uvicorn on :8006) and try again.",
+      );
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg)]">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-3">
-          <span className="brand-mark">Q</span>
-          <div>
-            <p className="page-eyebrow">Admin console</p>
-            <h1 className="page-title text-[var(--accent)]">QuickCart</h1>
-          </div>
+    <div className="login-shell">
+      <aside className="login-brand">
+        <div className="login-brand-inner">
+          <span className="brand-mark login-brand-mark">Q</span>
+          <h1 className="login-wordmark">QuickCart</h1>
+          <p className="login-tagline">
+            Instant ops for instant commerce.
+          </p>
+          <p className="login-tagline-sub">
+            Dark-store console — catalog, fulfillment, deliveries, and AI insights in one place.
+          </p>
+          <div className="login-brand-accent" aria-hidden />
         </div>
-        <p className="page-desc mb-6">
-          Demo login against the local API. Uses seeded admin credentials from the project README.
-        </p>
-        <form onSubmit={onSubmit} className="panel space-y-4 p-6">
-          <label className="label">
-            <span>Email</span>
-            <input
-              className="input"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="username"
-            />
-          </label>
-          <label className="label">
-            <span>Password</span>
-            <input
-              className="input"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
-          </label>
-          {error ? (
-            <p className="rounded-[var(--radius-sm)] bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
-          ) : null}
-          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
-            {loading ? "Signing in…" : "Sign in (demo)"}
-          </button>
-        </form>
+      </aside>
+
+      <div className="login-form-wrap">
+        <div className="w-full max-w-md">
+          <p className="page-eyebrow">Admin sign-in</p>
+          <h2 className="page-title mt-1 text-2xl">Welcome back</h2>
+          <p className="page-desc mb-6">
+            Demo credentials from the project README. Tokens stay in session storage for API calls.
+          </p>
+          <form onSubmit={onSubmit} className="panel login-panel space-y-4 p-6">
+            <label className="label">
+              <span>Email</span>
+              <input
+                className="input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="username"
+              />
+            </label>
+            <label className="label">
+              <span>Password</span>
+              <input
+                className="input"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-[var(--radius-sm)] border border-[var(--danger)]/20 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]"
+              >
+                {error}
+              </p>
+            ) : null}
+            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+              {loading ? "Signing in…" : "Sign in (demo)"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

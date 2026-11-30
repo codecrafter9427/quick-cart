@@ -1,4 +1,4 @@
-# QuickCart — Demo checklist (M1 + M2 + M3)
+# QuickCart — Demo checklist (M1–M5)
 
 ## Prerequisites
 
@@ -6,6 +6,8 @@
 - [ ] `alembic upgrade head` in `backend/`
 - [ ] `python seed.py` in `backend/`
 - [ ] API running: `uvicorn app.main:app --port 8006`
+- [ ] Admin web: `cd web && npm run dev` → http://localhost:3006
+- [ ] Optional: Android Studio — `mobile-customer` and/or `mobile-delivery`
 
 ## Health & readiness
 
@@ -98,3 +100,20 @@ Scripts: `backend/scripts/smoke_m2_order.py`, `backend/scripts/smoke_m3_delivery
 Optional: set `AI_PROVIDER=ollama` with local Ollama — explanations may use the model; structured facts stay deterministic with demo fallback.
 
 Admin web: http://localhost:3006/ai — Run insight panels against live API.
+
+## M5 polished end-to-end script (~8 minutes)
+
+| # | Action | Show |
+|---|--------|------|
+| 1 | `GET /health` + `/api/v1/meta` | Version `0.5.0-m5`, milestone `m5` |
+| 2 | Admin login on web | Brand-first QuickCart login |
+| 3 | Overview → Orders | KPIs + order board |
+| 4 | Customer app (or API) place order | Simulated online pay + Idempotency-Key |
+| 5 | Admin: confirmed → picking → packed → Assign rider | FSM + partners page |
+| 6 | Delivery app: accept → pickup → OFD → deliver | “Demo location — simulated” |
+| 7 | Customer order tracking | Simulated timeline |
+| 8 | Admin AI → Replenishment draft | `requires_confirmation: true`, no stock change |
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`): backend migrate/seed/pytest + web lint/typecheck.

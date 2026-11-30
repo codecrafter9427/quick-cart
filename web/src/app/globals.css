@@ -35,6 +35,8 @@
 
   --radius: 8px;
   --radius-sm: 6px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -57,10 +59,38 @@ a {
 }
 
 button:disabled,
+[disabled].btn-primary,
+[disabled].btn-secondary,
+[disabled].btn-ghost {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .disabled-link {
   opacity: 0.45;
   pointer-events: none;
   cursor: not-allowed;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible,
+.nav-link-active:focus-visible {
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.kpi-card-link:focus-visible {
+  outline-offset: 3px;
 }
 
 @layer components {
@@ -85,14 +115,27 @@ button:disabled,
     border-radius: var(--radius);
     background: var(--bg-elevated);
     box-shadow: var(--shadow-sm);
+    transition:
+      box-shadow 0.2s var(--ease-out),
+      border-color 0.2s var(--ease-out);
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3.5 py-2 text-sm font-medium transition-colors;
+    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3.5 py-2 text-sm font-medium;
+    transition:
+      background-color 0.18s var(--ease-out),
+      border-color 0.18s var(--ease-out),
+      color 0.18s var(--ease-out),
+      box-shadow 0.18s var(--ease-out),
+      transform 0.12s var(--ease-out);
   }
 
   .btn-primary {
-    @apply btn bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] disabled:opacity-60;
+    @apply btn bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)];
+  }
+
+  .btn-primary:not(:disabled):active {
+    transform: translateY(1px);
   }
 
   .btn-secondary {
@@ -112,14 +155,17 @@ button:disabled,
   }
 
   .btn-ops-danger {
-    @apply btn px-4 py-2.5 text-sm font-semibold bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-60;
+    @apply btn px-4 py-2.5 text-sm font-semibold bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white;
   }
 
   .input {
-    @apply w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)];
+    @apply w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)];
+    transition:
+      border-color 0.18s var(--ease-out),
+      box-shadow 0.18s var(--ease-out);
   }
 
-  .input:focus {
+  .input:focus-visible {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
@@ -139,6 +185,8 @@ button:disabled,
 
   .table-wrap {
     @apply overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-elevated)] shadow-[var(--shadow-sm)];
+    max-height: min(70vh, 640px);
+    overflow-y: auto;
   }
 
   .data-table {
@@ -147,14 +195,23 @@ button:disabled,
 
   .data-table thead {
     @apply bg-[var(--surface)] text-[11px] uppercase tracking-[0.06em] text-[var(--muted)];
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-shadow: 0 1px 0 var(--border);
   }
 
   .data-table th {
     @apply px-3 py-2.5 font-semibold;
+    background: var(--surface);
   }
 
   .data-table td {
     @apply border-t border-[var(--border)] px-3 py-2.5 align-middle;
+  }
+
+  .data-table tbody tr {
+    transition: background-color 0.15s var(--ease-out);
   }
 
   .data-table tbody tr:hover {
@@ -191,7 +248,29 @@ button:disabled,
   }
 
   .kpi-card {
-    @apply panel px-4 py-4;
+    @apply panel relative px-4 py-4;
+  }
+
+  .kpi-card-link {
+    cursor: pointer;
+  }
+
+  .kpi-card-link:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+    transition:
+      box-shadow 0.2s var(--ease-out),
+      border-color 0.2s var(--ease-out),
+      transform 0.2s var(--ease-out);
+  }
+
+  .kpi-card-chevron {
+    @apply absolute right-4 top-4 text-xs opacity-0 transition-opacity duration-200;
+  }
+
+  .kpi-card-link:hover .kpi-card-chevron {
+    opacity: 1;
   }
 
   .kpi-label {
@@ -219,6 +298,78 @@ button:disabled,
   }
 
   .brand-mark {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-sm font-bold text-white;
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-sm font-bold text-white shadow-[var(--shadow-sm)];
+  }
+
+  .empty-state {
+    @apply panel border-dashed px-4 py-10 text-center;
+    border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+    background: color-mix(in srgb, var(--accent-soft) 35%, var(--bg-elevated));
+  }
+
+  .empty-state-icon {
+    @apply mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full;
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* —— Login (brand-first) —— */
+  .login-shell {
+    @apply min-h-screen flex flex-col lg:flex-row;
+    background: var(--bg);
+  }
+
+  .login-brand {
+    @apply relative flex flex-1 items-center justify-center overflow-hidden px-8 py-12 lg:min-h-screen lg:max-w-[46%];
+    background: linear-gradient(
+      145deg,
+      #042f2e 0%,
+      #0d9488 42%,
+      #14b8a6 72%,
+      color-mix(in srgb, var(--lime) 55%, #0f766e) 100%
+    );
+    color: #f0fdfa;
+  }
+
+  .login-brand-inner {
+    @apply relative z-[1] max-w-md text-center lg:text-left;
+  }
+
+  .login-brand-mark {
+    @apply h-14 w-14 text-xl;
+    background: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  }
+
+  .login-wordmark {
+    @apply mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.25rem];
+    color: #fff;
+    letter-spacing: -0.03em;
+  }
+
+  .login-tagline {
+    @apply mt-3 text-lg font-semibold;
+    color: var(--lime-soft);
+  }
+
+  .login-tagline-sub {
+    @apply mt-3 text-sm leading-relaxed;
+    color: color-mix(in srgb, #fff 75%, #ccfbf1);
+    max-width: 28rem;
+  }
+
+  .login-brand-accent {
+    @apply pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full opacity-40;
+    background: radial-gradient(circle, var(--lime) 0%, transparent 70%);
+    filter: blur(40px);
+  }
+
+  .login-form-wrap {
+    @apply flex flex-1 items-center justify-center p-6 md:p-10 lg:p-12;
+    background: var(--bg);
+  }
+
+  .login-panel {
+    @apply bg-[var(--bg-elevated)];
   }
 }
