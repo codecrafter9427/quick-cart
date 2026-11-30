@@ -6,12 +6,14 @@ import time
 
 from fastapi.testclient import TestClient
 
+from app import __version__
+
 
 def test_health_and_meta(client: TestClient) -> None:
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["service"] == "quickcart"
-    assert health.json()["version"].startswith("0.5")
+    assert health.json()["version"] == __version__
 
     ready = client.get("/ready")
     assert ready.status_code == 200
@@ -20,7 +22,8 @@ def test_health_and_meta(client: TestClient) -> None:
     meta = client.get("/api/v1/meta")
     assert meta.status_code == 200
     body = meta.json()
-    assert body["milestone"] == "m5"
+    assert body["version"] == __version__
+    assert body["milestone"] in __version__
     assert body["api_prefix"] == "/api/v1"
 
 

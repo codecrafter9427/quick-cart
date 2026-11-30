@@ -34,7 +34,7 @@ class ReadyResponse(BaseModel):
 class MetaResponse(BaseModel):
     service: str = "quickcart"
     version: str = __version__
-    milestone: str = "m5"
+    milestone: str = "m6"
     demo_mode: bool = True
     ai_provider: str = "demo"
     api_prefix: str = "/api/v1"

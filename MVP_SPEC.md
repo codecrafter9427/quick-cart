@@ -101,3 +101,12 @@ Partner payout (demo only): **₹30** flat per completed delivery (`GET /deliver
 - [x] `SECURITY.md` portfolio notes
 - [x] Pytest `tests/test_m5_quality.py`
 - [x] Expanded `DEMO.md` end-to-end script
+
+## M6 pilot readiness (not GA)
+
+- [x] `DEPLOY.md` — demo vs pilot, migrate, start, honest simulated-system labels
+- [x] `BACKUP.md` — dump and restore for Postgres on port 5438
+- [x] `DATA_OPS.md` — export, deactivation, retention draft (not legal advice)
+- [x] `DEMO_MODE=false` refuses placeholder or short `JWT_SECRET`
+- [x] Pytest `tests/test_m6_pilot.py`
+- [x] Version `0.6.0-m6`

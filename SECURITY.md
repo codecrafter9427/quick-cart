@@ -28,6 +28,15 @@ This is a **local portfolio MVP**, not a security certification or production de
 4. Prefer `AI_PROVIDER=demo` unless you run local Ollama intentionally
 5. Treat admin/partner demo accounts as public demo credentials
 
-## Out of scope (M6+)
+## M6 pilot notes
 
-Production SSO, WAF, secrets manager, penetration testing, and formal threat modeling.
+See [DEPLOY.md](./DEPLOY.md), [BACKUP.md](./BACKUP.md), and [DATA_OPS.md](./DATA_OPS.md).
+
+- Startup refuses weak `JWT_SECRET` when `DEMO_MODE=false`
+- Login and AI endpoints use in-process rate limits
+- Order create is idempotent and inventory updates are locked in a transaction
+- This document is a portfolio finding list, not a penetration test
+
+## Out of scope
+
+Production SSO, WAF, secrets manager, formal penetration testing, and a live payment or maps vendor.

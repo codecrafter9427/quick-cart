@@ -117,3 +117,7 @@ Admin web: http://localhost:3006/ai — Run insight panels against live API.
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`): backend migrate/seed/pytest + web lint/typecheck.
+
+## M6 pilot (optional, not the local demo)
+
+Local demo stays `DEMO_MODE=true`. A pilot copy should follow [DEPLOY.md](DEPLOY.md): strong `JWT_SECRET`, `DEMO_MODE=false`, backup before migrate ([BACKUP.md](BACKUP.md)). Do not describe simulated pay, OTP, or GPS as live services.

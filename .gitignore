@@ -45,3 +45,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Local database dumps
+backups/
+*.dump

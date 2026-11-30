@@ -12,7 +12,7 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 | Customer mobile | Kotlin + Jetpack Compose | Android Studio |
 | Delivery mobile | Kotlin + Jetpack Compose | Android Studio |
 
-**Milestone 5 (current, `0.5.0-m5`):** Quality polish — CI, customer Android shopping app, admin UI/brand polish, meta/health checks, SECURITY notes, fuller demo script.
+**Milestone 6 (current, `0.6.0-m6`):** Pilot readiness docs — deploy, backup/restore, data-ops draft, and a startup guard that refuses weak JWT secrets when demo mode is off. This is not a production launch.
 
 | Milestone | Focus |
 |-----------|--------|
@@ -21,6 +21,7 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 | M3 | Order FSM, delivery partner APIs + Android, admin assign |
 | M4 | DemoAI + optional Ollama, admin AI console |
 | M5 | CI, polish, customer Android, docs |
+| M6 | Deploy, backup, data handling, pilot secret guard |
 
 ## Quick start
 
@@ -86,5 +87,8 @@ Password for all: `demo-password`
 
 - [DEMO.md](DEMO.md) — end-to-end demo script
 - [MVP_SPEC.md](MVP_SPEC.md) — acceptance criteria
+- [DEPLOY.md](DEPLOY.md) — migrate, start, rollback (pilot, not GA)
+- [BACKUP.md](BACKUP.md) — Postgres dump and restore
+- [DATA_OPS.md](DATA_OPS.md) — export, deletion, retention draft
 - [SECURITY.md](SECURITY.md) — portfolio security notes
 - [docs/er-diagram.md](docs/er-diagram.md) — ER diagram
