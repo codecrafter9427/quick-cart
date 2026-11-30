@@ -5,18 +5,7 @@ import Link from "next/link";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBanner } from "@/components/StatusBanner";
-import {
-  apiFetch,
-  apiFetchList,
-  InventoryRow,
-  isEndpointUnavailable,
-  isPendingOrder,
-  isRevenueOrder,
-  MeResponse,
-  OrderSummary,
-  orderTotal,
-  unavailableMessage,
-} from "@/lib/api";
+import { apiFetch, MeResponse, unavailableMessage } from "@/lib/api";
 
 type KpiState = {
   totalOrders: number | null;
@@ -35,7 +24,6 @@ export default function OverviewPage() {
     lowStock: null,
   });
   const [ordersNote, setOrdersNote] = useState<string | null>(null);
-  const [inventoryNote, setInventoryNote] = useState<string | null>(null);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,50 +38,21 @@ export default function OverviewPage() {
         setError(unavailableMessage(e, "Could not load session profile."));
       }
 
-      let orders: OrderSummary[] = [];
       try {
-        const page = await apiFetchList<OrderSummary>("/orders?page=1&page_size=200");
-        orders = page.items;
-        const totalFromApi =
-          typeof page.total === "number"
-            ? page.total
-            : Number.parseInt(String(page.total ?? ""), 10);
-        const totalOrders = Number.isFinite(totalFromApi) && totalFromApi > 0
-          ? totalFromApi
-          : orders.length;
-        setKpis((k) => ({
-          ...k,
-          totalOrders,
-          revenue: orders
-            .filter((o) => isRevenueOrder(o.status))
-            .reduce((sum, o) => sum + orderTotal(o), 0),
-          pending: orders.filter((o) => isPendingOrder(o.status)).length,
-        }));
+        const report = await apiFetch<{
+          order_count: number;
+          net_revenue: string;
+          pending_count: number;
+          low_stock_skus: number;
+        }>("/admin/reports");
+        setKpis({
+          totalOrders: report.order_count,
+          revenue: Number(report.net_revenue),
+          pending: report.pending_count,
+          lowStock: report.low_stock_skus,
+        });
       } catch (e) {
-        if (isEndpointUnavailable(e)) {
-          setOrdersNote(
-            "Orders API is not available yet (404/501). KPIs will populate when M2 endpoints ship.",
-          );
-        } else {
-          setOrdersNote(unavailableMessage(e, "Failed to load orders."));
-        }
-      }
-
-      try {
-        const inv = await apiFetchList<InventoryRow>("/admin/inventory?page=1&page_size=500");
-        const low = inv.items.filter(
-          (row) =>
-            row.is_low_stock === true ||
-            (row.reorder_threshold !== undefined &&
-              Number(row.quantity ?? 0) <= Number(row.reorder_threshold ?? 0)),
-        ).length;
-        setKpis((k) => ({ ...k, lowStock: low }));
-      } catch (e) {
-        if (isEndpointUnavailable(e)) {
-          setInventoryNote("Inventory admin API not wired yet — low-stock count unavailable.");
-        } else {
-          setInventoryNote(unavailableMessage(e, "Failed to load inventory."));
-        }
+        setOrdersNote(unavailableMessage(e, "Failed to load reports."));
       }
 
       setLastRefreshed(new Date());
@@ -117,8 +76,6 @@ export default function OverviewPage() {
         description="Live KPIs from the QuickCart API. Missing M2 routes show friendly placeholders instead of hard failures."
       />
       <StatusBanner error={error} info={ordersNote ?? undefined} />
-      {inventoryNote ? <StatusBanner info={inventoryNote} /> : null}
-
       {loading ? (
         <LoadingBlock label="Fetching KPIs…" />
       ) : (
@@ -133,7 +90,7 @@ export default function OverviewPage() {
               href="/orders"
               label="Total orders"
               value={kpis.totalOrders !== null ? String(kpis.totalOrders) : "—"}
-              hint={ordersNote ? "Awaiting /orders" : "All orders in sample window"}
+              hint="All orders"
             />
             <KpiCard
               href="/orders"
@@ -143,7 +100,7 @@ export default function OverviewPage() {
                   ? `₹${kpis.revenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
                   : "—"
               }
-              hint="Delivered / captured totals"
+              hint="Delivered totals minus refunds"
             />
             <KpiCard
               href="/orders"
@@ -155,7 +112,7 @@ export default function OverviewPage() {
               href="/inventory"
               label="Low stock SKUs"
               value={kpis.lowStock !== null ? String(kpis.lowStock) : "—"}
-              hint={inventoryNote ? "Inventory API pending" : "From /admin/inventory"}
+              hint="On hand at or below reorder"
               accent="lime"
             />
           </div>

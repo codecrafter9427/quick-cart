@@ -18,11 +18,11 @@ const PRIMARY_NAV: NavItem[] = [
   { href: "/ai", label: "AI", enabled: true },
   { href: "/support", label: "Support", enabled: true },
   { href: "/promotions", label: "Promotions", enabled: true },
+  { href: "/reports", label: "Reports", enabled: true },
 ];
 
 const COMING_SOON: NavItem[] = [
   { href: "#customers", label: "Customers", enabled: false },
-  { href: "#reports", label: "Reports", enabled: false },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
