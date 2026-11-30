@@ -134,6 +134,8 @@ def place_order(
         is_gift=body.is_gift,
         gift_recipient_name=body.gift_recipient_name,
         gift_message=body.gift_message,
+        campaign_code=body.campaign_code,
+        referral_code=body.referral_code,
     )
     order = (
         db.query(Order)

@@ -17,6 +17,7 @@ from app.api.v1 import (
     me,
     orders,
     picker,
+    promotions,
     search,
     tickets,
 )
@@ -35,6 +36,7 @@ api_router.include_router(picker.router)
 api_router.include_router(admin_catalog.router)
 api_router.include_router(admin_ops.router)
 api_router.include_router(admin_stores.router)
+api_router.include_router(promotions.router)
 api_router.include_router(delivery.router)
 api_router.include_router(tickets.router)
 api_router.include_router(ai.router)

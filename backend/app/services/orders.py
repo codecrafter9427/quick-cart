@@ -76,6 +76,8 @@ def create_order(
     is_gift: bool = False,
     gift_recipient_name: str | None = None,
     gift_message: str | None = None,
+    campaign_code: str | None = None,
+    referral_code: str | None = None,
 ) -> Order:
     s = settings or get_settings()
     key = idempotency_key.strip()
@@ -154,6 +156,21 @@ def create_order(
     from app.services.experience import membership_discount
 
     discount = min(money(discount + membership_discount(db, user_id, subtotal)), money(subtotal))
+    campaign_row = None
+    referral_row = None
+    product_ids = [line.product_id for line in lines]
+    if campaign_code:
+        from app.services.promotions import campaign_discount
+
+        campaign_row, extra = campaign_discount(
+            db, code=campaign_code, user_id=user_id, subtotal=subtotal, product_ids=product_ids
+        )
+        discount = min(money(discount + extra), money(subtotal))
+    if referral_code:
+        from app.services.promotions import referral_discount
+
+        referral_row, extra = referral_discount(db, code=referral_code, user_id=user_id, subtotal=subtotal)
+        discount = min(money(discount + extra), money(subtotal))
 
     breakdown = compute_breakdown(subtotal, discount)
 
@@ -220,6 +237,14 @@ def create_order(
                 order_id=order.id,
             )
         )
+    if campaign_row is not None:
+        from app.models import CampaignRedemption
+
+        db.add(CampaignRedemption(campaign_id=campaign_row.id, user_id=user_id, order_id=order.id))
+    if referral_row is not None:
+        from app.models import ReferralRedemption
+
+        db.add(ReferralRedemption(referral_id=referral_row.id, new_user_id=user_id, order_id=order.id))
 
     for line in lines:
         db.add(

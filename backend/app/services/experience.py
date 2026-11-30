@@ -131,7 +131,11 @@ def earn_loyalty(db: Session, order: Order) -> LoyaltyEntry | None:
         account = LoyaltyAccount(user_id=order.user_id)
         db.add(account)
         db.flush()
-    points = int(Decimal(order.total)) * POINTS_PER_RUPEE
+    from app.models import LoyaltyConfig
+
+    config = db.query(LoyaltyConfig).first()
+    rate = config.points_per_rupee if config is not None else POINTS_PER_RUPEE
+    points = int(Decimal(order.total)) * rate
     entry = LoyaltyEntry(account_id=account.id, points=points, order_id=order.id, reason="delivered")
     db.add(entry)
     return entry

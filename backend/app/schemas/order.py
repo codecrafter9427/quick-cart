@@ -73,6 +73,8 @@ class OrderCreateBody(BaseModel):
     is_gift: bool = False
     gift_recipient_name: str | None = None
     gift_message: str | None = None
+    campaign_code: str | None = None
+    referral_code: str | None = None
 
 
 class OrderListResponse(BaseModel):
