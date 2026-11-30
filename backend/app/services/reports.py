@@ -76,7 +76,7 @@ def store_report(db: Session, store_id: uuid.UUID | None = None) -> dict:
         count(*) FILTER (WHERE da.status = 'delivered')
         FROM delivery_assignments da
         JOIN orders o ON o.id = da.order_id
-        WHERE (:store_id IS NULL OR o.store_id = :store_id)
+        WHERE (CAST(:store_id AS uuid) IS NULL OR o.store_id = CAST(:store_id AS uuid))
     """
     on_time, delivered_assignments = db.execute(text(on_time_sql), {"store_id": store_id}).one()
     redemptions = db.query(func.count(CouponRedemption.id))
@@ -86,7 +86,7 @@ def store_report(db: Session, store_id: uuid.UUID | None = None) -> dict:
         WITH firsts AS (
             SELECT user_id, date_trunc('week', min(placed_at)) AS week, count(*) AS n
             FROM orders
-            WHERE status <> 'cancelled' AND (:store_id IS NULL OR store_id = :store_id)
+            WHERE status <> 'cancelled' AND (CAST(:store_id AS uuid) IS NULL OR store_id = CAST(:store_id AS uuid))
             GROUP BY user_id
         )
         SELECT week, count(*) AS buyers,

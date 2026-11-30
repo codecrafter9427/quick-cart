@@ -111,6 +111,8 @@ def test_store_report_matches_seeded_rows(client: TestClient, admin_token: str) 
         db.commit()
         store_id = str(store.id)
 
+    global_report = client.get("/api/v1/admin/reports", headers={"Authorization": f"Bearer {admin_token}"})
+    assert global_report.status_code == 200, global_report.text
     res = client.get(f"/api/v1/admin/reports?store_id={store_id}", headers={"Authorization": f"Bearer {admin_token}"})
     assert res.status_code == 200, res.text
     body = res.json()
