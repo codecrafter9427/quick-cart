@@ -106,3 +106,35 @@ async def run_ops_bottlenecks(
     envelope["result"].update(payload)
     envelope["result"]["labeled_ai"] = True
     return envelope
+
+
+async def run_demand_forecast(db: Session, provider: AIProvider) -> dict[str, Any]:
+    payload = ai_signals.demand_signals(db, lookback_days=14)
+    envelope = await provider.demand_insights(input_payload=payload, context_ids=[])
+    envelope["result"].update(payload)
+    envelope["result"]["labeled_ai"] = True
+    envelope["result"]["writes"] = []
+    envelope["requires_confirmation"] = True
+    envelope["explanation"] = (
+        str(envelope.get("explanation", ""))
+        + " Forecast is explanatory only and does not change inventory, prices, or payments."
+    )
+    return envelope
+
+
+async def run_ticket_draft(db: Session, provider: AIProvider, *, ticket_id: str) -> dict[str, Any]:
+    from uuid import UUID
+
+    from app.models import SupportTicket
+
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == UUID(ticket_id)).one_or_none()
+    payload = {
+        "message": ticket.subject if ticket is not None else "missing ticket",
+        "category": ticket.category if ticket is not None else None,
+    }
+    envelope = await provider.shopping_assistant(input_payload=payload, context_ids=[ticket_id])
+    envelope["result"]["draft"] = envelope.get("explanation", "")
+    envelope["result"]["applied"] = False
+    envelope["result"]["writes"] = []
+    envelope["requires_confirmation"] = True
+    return envelope

@@ -171,3 +171,26 @@ async def ai_ops_bottlenecks(
     _ = auth
     envelope = await ai_admin.run_ops_bottlenecks(db, provider)
     return _validate_envelope(envelope)
+
+
+@router.post("/demand-forecast", response_model=AIResultEnvelope)
+async def ai_demand_forecast(
+    auth: AuthContext = Depends(require_admin_ai),
+    db: Session = Depends(get_db),
+    provider: AIProvider = Depends(get_provider),
+) -> dict[str, Any]:
+    _ = auth
+    envelope = await ai_admin.run_demand_forecast(db, provider)
+    return _validate_envelope(envelope)
+
+
+@router.post("/ticket-draft", response_model=AIResultEnvelope)
+async def ai_ticket_draft(
+    body: dict[str, str],
+    auth: AuthContext = Depends(require_admin_ai),
+    db: Session = Depends(get_db),
+    provider: AIProvider = Depends(get_provider),
+) -> dict[str, Any]:
+    _ = auth
+    envelope = await ai_admin.run_ticket_draft(db, provider, ticket_id=body["ticket_id"])
+    return _validate_envelope(envelope)

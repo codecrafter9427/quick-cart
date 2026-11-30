@@ -1,6 +1,6 @@
 # QuickCart 2.0 — Roadmap
 
-Status: **modules 0–3 and module 5 are in the API and admin.** Module 4 and modules 6–8 are not started. The picker Android app is not built.
+Status: **modules 0–8 are in the API and admin.** Wallet, loyalty, slots, campaigns, referrals, SQL reports, and read-only AI forecasts are covered by tests. The picker Android app is not built.
 
 1.1 stays a single store with roles `customer`, `delivery_partner`, and `admin`. 2.0 is the multi-store platform. It stays one FastAPI application, one PostgreSQL database, and the same Next.js admin plus Android clients. No microservices, no paid maps, no paid AI, no copied Blinkit, Zepto, or Instamart branding.
 
