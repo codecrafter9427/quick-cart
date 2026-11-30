@@ -41,3 +41,13 @@ def admin_token(client: TestClient) -> str:
     )
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
+
+
+@pytest.fixture
+def partner_token(client: TestClient) -> str:
+    res = client.post(
+        "/api/v1/auth/demo-login",
+        json={"email": "rider@demo.quickcart.local", "password": "demo-password"},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["access_token"]

@@ -11,7 +11,9 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 | Admin web | Next.js 15 + Tailwind | **3006** |
 | Mobile | Kotlin + Jetpack Compose (customer + delivery apps) | M2–M3 |
 
-**Milestone 2 (current):** Catalog, search, addresses, cart with server-side pricing, coupons, transactional checkout/orders (idempotency, inventory lock), thin admin catalog APIs.
+**Milestone 3 (current):** Order lifecycle FSM, admin assign/cancel, delivery partner APIs, simulated customer tracking. Partner earnings demo: flat ₹30 per completed delivery.
+
+**Milestone 2:** Catalog, search, addresses, cart with server-side pricing, coupons, transactional checkout/orders (idempotency, inventory lock), thin admin catalog APIs.
 
 **Milestone 1:** Full relational schema, demo auth, seed data, health/readiness, `/api/v1/me`.
 
@@ -62,10 +64,11 @@ cd backend
 pytest tests/ -q
 ```
 
-Optional M2 smoke (API must be running on 8006):
+Optional smoke (API must be running on 8006):
 
 ```powershell
 python scripts/smoke_m2_order.py
+python scripts/smoke_m3_delivery.py
 ```
 
 Requires migrated + seeded database.

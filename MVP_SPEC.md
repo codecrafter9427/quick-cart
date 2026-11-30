@@ -29,7 +29,9 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 | Addresses CRUD | **M2** |
 | Cart, coupons, checkout, orders | **M2** |
 | Admin catalog / inventory adjust | **M2** (API only) |
-| Delivery partner APIs | Schema + seed (M3) |
+| Delivery partner APIs | **M3** |
+| Admin order FSM / assign | **M3** |
+| Customer order tracking (simulated) | **M3** |
 | AI recommendations | Stubs (`AI_PROVIDER=demo`) |
 
 ## M1 acceptance criteria
@@ -45,3 +47,24 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 - [x] `POST /orders` idempotency + inventory `FOR UPDATE` + audit
 - [x] Pytest `tests/test_m2_cart_orders.py`
 - [ ] Admin Next.js on 3006 — **M2 UI (follow-on)**
+
+## M3 order lifecycle FSM
+
+Forward path: `placed → confirmed → picking → packed → assigned → picked_up → out_for_delivery → delivered`.
+
+| Rule | Detail |
+|------|--------|
+| Admin advance | `placed→confirmed`, `confirmed→picking`, `picking→packed` via `POST /admin/orders/{id}/status` |
+| Assign | When `packed` or `confirmed`; partner must be `is_available`; order → `assigned`, assignment → `offered` |
+| Cancel | Customer or admin while `placed`, `confirmed`, `picking`, or `packed` **without** active assignment (`offered` / `accepted` / `in_progress`) |
+| Reject | Deletes assignment row, order returns to `packed` (audited) |
+| COD | `pending` → `captured` on partner `delivered` |
+| Tracking | Simulated GPS events on partner status updates |
+
+Partner payout (demo only): **₹30** flat per completed delivery (`GET /delivery/earnings`).
+
+- [x] `app/services/order_fsm.py`, `app/services/delivery.py`
+- [x] `POST /admin/orders/{id}/status`, `/assign`, `/cancel`; `GET /admin/delivery-partners`, `/deliveries`
+- [x] `/delivery/*` partner APIs
+- [x] `GET /orders/{id}/tracking`
+- [x] Pytest `tests/test_m3_delivery.py`

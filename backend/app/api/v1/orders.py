@@ -14,6 +14,8 @@ from app.db.session import get_db
 from app.models import Order, Payment
 from app.models.enums import UserRole
 from app.schemas.order import OrderCreateBody, OrderItemOut, OrderListResponse, OrderOut, PaymentOut
+from app.schemas.delivery import OrderTrackingOut, TrackingEventOut
+from app.services.delivery import get_order_tracking
 from app.services.orders import cancel_order, create_order, reorder_into_cart
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -171,6 +173,39 @@ def cancel_order_endpoint(
         .one()
     )
     return _order_out(order)
+
+
+@router.get("/{order_id}/tracking", response_model=OrderTrackingOut)
+def order_tracking(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+) -> OrderTrackingOut:
+    order = db.query(Order).filter(Order.id == order_id).one_or_none()
+    if order is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "order_not_found", "Order not found")
+    if auth.role != UserRole.ADMIN.value and order.user_id != auth.user_id:
+        raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to view this order")
+
+    data = get_order_tracking(db, order_id)
+    return OrderTrackingOut(
+        order_id=data["order_id"],
+        order_status=data["order_status"],
+        assignment_id=data["assignment_id"],
+        is_simulated=data["is_simulated"],
+        events=[
+            TrackingEventOut(
+                id=e.id,
+                status=e.status,
+                lat=e.lat,
+                lng=e.lng,
+                note=e.note,
+                is_simulated=e.is_simulated,
+                created_at=e.created_at,
+            )
+            for e in data["events"]
+        ],
+    )
 
 
 @router.post("/{order_id}/reorder", status_code=status.HTTP_204_NO_CONTENT)

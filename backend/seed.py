@@ -147,11 +147,94 @@ def _slugify(text: str) -> str:
     return s.strip("-") or "item"
 
 
+def ensure_m3_demo_order(session: Session) -> None:
+    """Idempotent: one packed order without assignment for M3 assign demos."""
+    packed = (
+        session.query(Order)
+        .filter(Order.status == OrderStatus.PACKED.value)
+        .one_or_none()
+    )
+    if packed is not None:
+        return
+
+    customer = session.query(User).filter(User.email == "customer@demo.quickcart.local").one_or_none()
+    store = session.query(Store).filter(Store.is_active.is_(True)).first()
+    if customer is None or store is None:
+        return
+
+    addr = (
+        session.query(Address)
+        .filter(Address.user_id == customer.id, Address.is_default.is_(True))
+        .first()
+    )
+    if addr is None:
+        return
+
+    products = session.query(Product).filter(Product.is_active.is_(True)).limit(3).all()
+    if len(products) < 2:
+        return
+
+    now = datetime.now(timezone.utc)
+    subtotal = products[0].price * 2 + products[1].price
+    delivery_fee = Decimal("29")
+    tax = (subtotal * Decimal("0.05")).quantize(Decimal("0.01"))
+    total = (subtotal + delivery_fee + tax).quantize(Decimal("0.01"))
+    order = Order(
+        user_id=customer.id,
+        store_id=store.id,
+        address_id=addr.id,
+        status=OrderStatus.PACKED.value,
+        subtotal=subtotal,
+        discount_amount=Decimal("0"),
+        delivery_fee=delivery_fee,
+        tax_amount=tax,
+        total=total,
+        delivery_instructions="M3 demo packed order — assign via admin",
+        placed_at=now - timedelta(hours=2),
+    )
+    session.add(order)
+    session.flush()
+    session.add(
+        OrderItem(
+            order_id=order.id,
+            product_id=products[0].id,
+            product_name=products[0].name,
+            unit_label=products[0].unit_label,
+            unit_price=products[0].price,
+            quantity=2,
+            line_total=products[0].price * 2,
+        )
+    )
+    session.add(
+        OrderItem(
+            order_id=order.id,
+            product_id=products[1].id,
+            product_name=products[1].name,
+            unit_label=products[1].unit_label,
+            unit_price=products[1].price,
+            quantity=1,
+            line_total=products[1].price,
+        )
+    )
+    session.add(
+        Payment(
+            order_id=order.id,
+            method=PaymentMethod.COD.value,
+            status=PaymentStatus.PENDING.value,
+            amount=total,
+            provider="demo_pay",
+        )
+    )
+    session.commit()
+    logger.info("M3 demo packed order ensured (id=%s)", order.id)
+
+
 def seed(session: Session) -> None:
     settings = get_settings()
     existing = session.query(User).filter(User.email == ADMIN_EMAIL).one_or_none()
     if existing is not None:
         logger.info("Seed skipped — admin user already exists (%s)", ADMIN_EMAIL)
+        ensure_m3_demo_order(session)
         return
 
     pw_hash = hash_password(DEMO_PASSWORD)
@@ -480,6 +563,7 @@ def seed(session: Session) -> None:
 
     _order_bundle(OrderStatus.PLACED.value)
     _order_bundle(OrderStatus.CONFIRMED.value)
+    _order_bundle(OrderStatus.PACKED.value)
     _order_bundle(OrderStatus.OUT_FOR_DELIVERY.value, with_delivery=True)
     _order_bundle(OrderStatus.DELIVERED.value, with_delivery=True, with_coupon=coupons[0])
     _order_bundle(OrderStatus.CANCELLED.value, cancelled=True)
@@ -515,6 +599,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     with SessionLocal() as session:
         seed(session)
+        ensure_m3_demo_order(session)
 
 
 if __name__ == "__main__":

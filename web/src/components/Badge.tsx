@@ -23,6 +23,15 @@ export function orderStatusTone(status: string): Tone {
   if (s === "delivered" || s === "completed") return "ok";
   if (s === "cancelled" || s === "refunded") return "danger";
   if (s === "pending" || s === "placed" || s === "confirmed") return "warn";
-  if (s === "out_for_delivery" || s === "preparing" || s === "packed") return "info";
+  if (
+    s === "out_for_delivery" ||
+    s === "preparing" ||
+    s === "picking" ||
+    s === "packed" ||
+    s === "assigned" ||
+    s === "picked_up"
+  ) {
+    return "info";
+  }
   return "neutral";
 }

@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings, get_settings
 from app.errors import http_error
-from app.models import Address, Cart, IdempotencyRecord, Order, OrderItem, Payment, Product
+from app.models import Address, Cart, DeliveryAssignment, IdempotencyRecord, Order, OrderItem, Payment, Product
 from app.models.enums import OrderStatus, PaymentMethod, PaymentStatus, UserRole
 from app.services.audit import record_audit
+from app.services.order_fsm import assert_cancellable
 from app.services.cart import build_cart_snapshot, clear_cart, get_or_create_cart
 from app.services.inventory import decrement_for_order, restore_for_cancel
 from app.services.pricing import compute_breakdown, validate_coupon
@@ -244,12 +245,8 @@ def cancel_order(
     if role != UserRole.ADMIN.value and order.user_id != user_id:
         raise http_error(status.HTTP_403_FORBIDDEN, "forbidden", "Not allowed to cancel this order")
 
-    if order.status not in (OrderStatus.PLACED.value, OrderStatus.CONFIRMED.value):
-        raise http_error(
-            status.HTTP_400_BAD_REQUEST,
-            "order_not_cancellable",
-            "Only placed or confirmed orders can be cancelled",
-        )
+    assignment = db.query(DeliveryAssignment).filter(DeliveryAssignment.order_id == order.id).one_or_none()
+    assert_cancellable(order, assignment)
 
     for item in order.items:
         restore_for_cancel(

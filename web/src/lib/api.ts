@@ -140,11 +140,134 @@ export type OrderLine = {
 
 export type OrderDetail = OrderSummary & {
   lines?: OrderLine[];
+  /** Backend OrderOut field — prefer this; UI also reads `lines`. */
+  items?: OrderLine[];
   subtotal?: string | number;
   delivery_fee?: string | number;
+  tax_amount?: string | number;
+  discount_amount?: string | number;
   notes?: string | null;
+  delivery_instructions?: string | null;
   delivery_address?: string | null;
+  partner_id?: string | null;
+  assignment_status?: string | null;
+  placed_at?: string;
+  payment?: { method?: string; status?: string; amount?: string | number } | null;
 };
+
+export type DeliveryPartner = {
+  id: string;
+  user_id?: string;
+  display_name?: string | null;
+  name?: string | null;
+  email?: string | null;
+  vehicle_type?: string;
+  is_available?: boolean;
+  rating?: string | number;
+  total_deliveries?: number;
+};
+
+export type DeliveryAssignment = {
+  id: string;
+  order_id: string;
+  order_number?: string | null;
+  partner_id: string;
+  partner_name?: string | null;
+  status: string;
+  offered_at?: string;
+  accepted_at?: string | null;
+  completed_at?: string | null;
+};
+
+export type TrackingEvent = {
+  id?: string;
+  status: string;
+  note?: string | null;
+  lat?: string | number | null;
+  lng?: string | number | null;
+  created_at?: string;
+  is_simulated?: boolean;
+};
+
+export type OrderTracking = {
+  order_id?: string;
+  status?: string;
+  order_status?: string;
+  assignment_id?: string | null;
+  is_simulated?: boolean;
+  events?: TrackingEvent[];
+};
+
+/** Admin prep advances only (POST /admin/orders/{id}/status). Rider leg is partner app. */
+const ORDER_STATUS_ADVANCES: Record<string, readonly string[]> = {
+  placed: ["confirmed"],
+  confirmed: ["picking"],
+  picking: ["packed"],
+};
+
+const CANCELLABLE_STATUSES = new Set(["placed", "confirmed", "picking", "packed"]);
+
+export function orderNextStatuses(current: string): string[] {
+  const key = current.toLowerCase();
+  return [...(ORDER_STATUS_ADVANCES[key] ?? [])];
+}
+
+export function canCancelOrder(status: string): boolean {
+  return CANCELLABLE_STATUSES.has(status.toLowerCase());
+}
+
+export function orderLines(order: OrderDetail): OrderLine[] {
+  return order.lines ?? order.items ?? [];
+}
+
+export function orderPaymentStatus(order: OrderDetail): string {
+  return order.payment_status ?? order.payment?.status ?? "—";
+}
+
+export function orderPlacedAt(order: OrderDetail): string | undefined {
+  return order.created_at ?? order.placed_at;
+}
+
+export function canAssignPartner(status: string, assignmentStatus?: string | null): boolean {
+  const s = status.toLowerCase();
+  if (s === "packed") return true;
+  if (s === "assigned" && assignmentStatus?.toLowerCase() === "rejected") return true;
+  return false;
+}
+
+export function formatStatusLabel(status: string): string {
+  return status.replace(/_/g, " ");
+}
+
+export async function postOrderStatus(
+  orderId: string,
+  status: string,
+): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/admin/orders/${orderId}/status`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function postOrderAssign(
+  orderId: string,
+  partnerId: string,
+): Promise<OrderDetail | undefined> {
+  return apiFetch<OrderDetail | undefined>(`/admin/orders/${orderId}/assign`, {
+    method: "POST",
+    body: JSON.stringify({ partner_id: partnerId }),
+  });
+}
+
+export async function fetchOrderTracking(orderId: string): Promise<OrderTracking> {
+  return apiFetch<OrderTracking>(`/orders/${orderId}/tracking`);
+}
+
+export async function postOrderCancel(orderId: string): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/admin/orders/${orderId}/cancel`, {
+    method: "POST",
+  });
+}
 
 export type InventoryRow = {
   id: string;

@@ -1,4 +1,4 @@
-# QuickCart — Demo checklist (M1 + M2)
+# QuickCart — Demo checklist (M1 + M2 + M3)
 
 ## Prerequisites
 
@@ -64,4 +64,22 @@ Checkout body example:
 }
 ```
 
-Scripts: `backend/scripts/smoke_m2_order.py` (requires running API).
+Scripts: `backend/scripts/smoke_m2_order.py`, `backend/scripts/smoke_m3_delivery.py` (require running API).
+
+## M3 delivery flow
+
+| Step | Request | Expected |
+|------|---------|----------|
+| List riders | `GET /api/v1/admin/delivery-partners` (admin) | Partners with `active_assignments` |
+| Advance order | `POST /api/v1/admin/orders/{id}/status` `{ "status": "picking" }` then `packed` | FSM-valid transitions only |
+| Assign | `POST /api/v1/admin/orders/{id}/assign` `{ "partner_id": "<uuid>" }` | Order `assigned`, assignment `offered` |
+| Partner accept | `POST /api/v1/delivery/assignments/{id}/accept` (rider token) | `accepted` |
+| Pickup / OFD / deliver | `POST .../status` `{ "status": "picked_up" \| "out_for_delivery" \| "delivered" }` | Simulated tracking events; COD captured on deliver |
+| Customer track | `GET /api/v1/orders/{id}/tracking` | `is_simulated: true`, event list |
+| Reject offer | `POST /api/v1/delivery/assignments/{id}/reject` | Assignment removed, order `packed` |
+
+**Cancel rules:** `placed`, `confirmed`, `picking`, or `packed` without an active assignment. Use `POST /api/v1/admin/orders/{id}/cancel` or customer cancel on early statuses.
+
+**Seed:** includes a `packed` order (no assignment). Re-run `python seed.py` — if admin already exists, `ensure_m3_demo_order` still adds a packed order when missing.
+
+**Earnings demo:** ₹30 flat per completed delivery — see `GET /api/v1/delivery/earnings`.

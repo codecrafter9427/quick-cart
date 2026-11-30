@@ -1,0 +1,1 @@
+# QuickCart Delivery — default Compose / OkHttp-safe keep rules not required for debug MVP.

@@ -103,6 +103,18 @@ button:disabled,
     @apply btn text-[var(--accent)] hover:bg-[var(--accent-soft)];
   }
 
+  .btn-ops {
+    @apply btn-primary px-5 py-3 text-base font-semibold;
+  }
+
+  .btn-ops-secondary {
+    @apply btn-secondary px-4 py-2.5 text-sm font-semibold;
+  }
+
+  .btn-ops-danger {
+    @apply btn px-4 py-2.5 text-sm font-semibold bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-60;
+  }
+
   .input {
     @apply w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)];
   }

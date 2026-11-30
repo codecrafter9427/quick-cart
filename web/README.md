@@ -1,6 +1,6 @@
-# QuickCart Admin (M2)
+# QuickCart Admin (M3)
 
-Next.js 15 admin console for the QuickCart portfolio MVP — demo JWT login, catalog, orders, and inventory views against the FastAPI backend.
+Next.js 15 admin console for the QuickCart portfolio MVP — demo JWT login, catalog, orders, inventory, delivery partners, and fulfillment ops against the FastAPI backend.
 
 ## Prerequisites
 
@@ -39,6 +39,17 @@ Open **http://localhost:3006**
 | `npm run typecheck` | `tsc --noEmit`             |
 | `npm run lint` | ESLint (Next.js config)        |
 
+## Pages (M3)
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Overview KPIs |
+| `/products`, `/products/[id]` | Catalog |
+| `/inventory` | Stock levels |
+| `/orders`, `/orders/[id]` | Order board, status advance, partner assign, tracking timeline |
+| `/deliveries` | Active delivery assignments |
+| `/partners` | Delivery partner roster |
+
 ## API expectations
 
 The UI calls these routes when available and shows clear messages on **404/501**:
@@ -48,7 +59,9 @@ The UI calls these routes when available and shows clear messages on **404/501**
 - `GET /products`, `GET /products/{id}`
 - `POST /admin/products` (optional create)
 - `GET /categories`
-- `GET /orders`, `GET /orders/{id}`
+- `GET /orders`, `GET /orders/{id}`, `GET /orders/{id}/tracking`
+- `POST /admin/orders/{id}/status`, `POST /admin/orders/{id}/assign`
 - `GET /admin/inventory`
+- `GET /admin/delivery-partners`, `GET /admin/deliveries`
 
-M2 backend endpoints may land in parallel — empty states and info banners are intentional until they exist.
+M3 backend endpoints may land in parallel — empty states and info banners are intentional until they exist.
