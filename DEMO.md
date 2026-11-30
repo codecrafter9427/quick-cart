@@ -1,4 +1,4 @@
-# QuickCart M1 — Demo checklist
+# QuickCart — Demo checklist (M1 + M2)
 
 ## Prerequisites
 
@@ -39,3 +39,29 @@ After `python seed.py`:
 - [ ] Audit log entry `seed.completed`
 
 Re-running seed skips if `admin@demo.quickcart.local` already exists.
+
+## M2 shopping flow (customer token)
+
+| Step | Request | Expected |
+|------|---------|----------|
+| Home | `GET /api/v1/home` | Store, categories, trending |
+| Products | `GET /api/v1/products?sort=price_asc` | Paginated catalog |
+| Cart | `GET /api/v1/cart` | Live prices, delivery/tax estimates |
+| Add item | `PUT /api/v1/cart/items` `{ "product_id", "quantity" }` | Updated totals |
+| Coupon preview | `GET /api/v1/cart?coupon=WELCOME50` | Discount when subtotal ≥ ₹299 |
+| Place order | `POST /api/v1/orders` + header `Idempotency-Key: <uuid>` | `201`, stock decremented, cart cleared |
+| Idempotent replay | Same `Idempotency-Key` | Same `order.id` |
+| Cancel | `POST /api/v1/orders/{id}/cancel` (placed/confirmed) | Inventory restored |
+| Admin inventory | `GET /api/v1/admin/inventory` (admin token) | Stock rows |
+
+Checkout body example:
+
+```json
+{
+  "address_id": "<uuid from GET /addresses>",
+  "payment_method": "simulated_online",
+  "coupon_code": "WELCOME50"
+}
+```
+
+Scripts: `backend/scripts/smoke_m2_order.py` (requires running API).

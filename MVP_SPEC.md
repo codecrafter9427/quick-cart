@@ -20,14 +20,16 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 
 ## API groups
 
-| Group | M1 status |
-|-------|-----------|
-| Health `/health`, `/ready` | Implemented |
-| Auth demo-login, register, OTP simulate | Implemented |
-| `GET /me` | Implemented |
-| Catalog, cart, checkout, orders | Schema + seed only |
-| Delivery partner APIs | Schema + seed only |
-| Admin APIs | M2+ |
+| Group | Status |
+|-------|--------|
+| Health `/health`, `/ready` | Implemented (M1) |
+| Auth demo-login, register, OTP simulate | Implemented (M1) |
+| `GET /me` | Implemented (M1) |
+| Catalog, search, home | **M2** |
+| Addresses CRUD | **M2** |
+| Cart, coupons, checkout, orders | **M2** |
+| Admin catalog / inventory adjust | **M2** (API only) |
+| Delivery partner APIs | Schema + seed (M3) |
 | AI recommendations | Stubs (`AI_PROVIDER=demo`) |
 
 ## M1 acceptance criteria
@@ -38,5 +40,8 @@ See [docs/er-diagram.md](docs/er-diagram.md).
 - [x] Demo JWT auth with role claim; login rate limit
 - [x] Errors shaped as `{ "error": { "code", "message", "details" } }`
 - [x] Pytest smoke tests for health and auth (against seeded DB)
-- [ ] Cart/order business services — **M2**
-- [ ] Admin Next.js on 3006 — **M2**
+- [x] Cart/order business services — **M2**
+- [x] Pricing: min order ₹99, delivery ₹29 (&lt; ₹399 subtotal), tax 5%, coupon rules
+- [x] `POST /orders` idempotency + inventory `FOR UPDATE` + audit
+- [x] Pytest `tests/test_m2_cart_orders.py`
+- [ ] Admin Next.js on 3006 — **M2 UI (follow-on)**

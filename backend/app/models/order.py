@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, utc_now
@@ -51,6 +51,9 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
+    items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
+    payment: Mapped["Payment | None"] = relationship(back_populates="order", uselist=False)
+
 
 class OrderItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "order_items"
@@ -73,6 +76,8 @@ class OrderItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
 
+    order: Mapped[Order] = relationship(back_populates="items")
+
 
 class Payment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "payments"
@@ -89,3 +94,5 @@ class Payment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     provider: Mapped[str] = mapped_column(String(64), nullable=False, default="demo_pay")
     provider_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    order: Mapped[Order] = relationship(back_populates="payment")

@@ -33,7 +33,7 @@ validate_settings_for_runtime(settings)
 
 app = FastAPI(
     title="QuickCart",
-    description="Quick-commerce portfolio MVP — Milestone 1: foundation (schema, demo auth, seed).",
+    description="Quick-commerce portfolio MVP — Milestone 2: catalog, cart, checkout, and orders.",
     version=__version__,
 )
 

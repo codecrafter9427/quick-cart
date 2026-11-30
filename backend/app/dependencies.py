@@ -73,3 +73,21 @@ async def get_auth_context(
         email=user.email,
         display_name=user.display_name,
     )
+
+
+def require_role(*allowed_roles: str):
+    """Dependency factory — requires authenticated user with one of the given roles."""
+
+    allowed = frozenset(allowed_roles)
+
+    async def _dep(auth: AuthContext = Depends(get_auth_context)) -> AuthContext:
+        if auth.role not in allowed:
+            raise http_error(
+                status.HTTP_403_FORBIDDEN,
+                "forbidden",
+                "Insufficient permissions for this action",
+                {"required_roles": list(allowed)},
+            )
+        return auth
+
+    return _dep

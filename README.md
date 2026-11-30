@@ -8,10 +8,12 @@ Portfolio quick-commerce MVP: single dark store, customer ordering, delivery par
 |-------|------|----------------|
 | API | FastAPI + SQLAlchemy 2.0 + Alembic | **8006** |
 | Database | PostgreSQL 16 | **5438** (host) |
-| Admin web | Next.js (placeholder) | **3006** (M2+) |
+| Admin web | Next.js 15 + Tailwind | **3006** |
 | Mobile | Kotlin + Jetpack Compose (customer + delivery apps) | M2–M3 |
 
-**Milestone 1 (current):** Full relational schema, demo auth, seed data, health/readiness, `/api/v1/me`.
+**Milestone 2 (current):** Catalog, search, addresses, cart with server-side pricing, coupons, transactional checkout/orders (idempotency, inventory lock), thin admin catalog APIs.
+
+**Milestone 1:** Full relational schema, demo auth, seed data, health/readiness, `/api/v1/me`.
 
 ## Quick start
 
@@ -35,17 +37,35 @@ python seed.py
 uvicorn app.main:app --host 0.0.0.0 --port 8006 --reload
 ```
 
-### 3. Smoke checks
+### 3. Admin web
+
+```powershell
+cd web
+copy .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3006 — login `admin@demo.quickcart.local` / `demo-password`.
+
+### 4. Smoke checks
 
 - `GET http://localhost:8006/health`
 - `GET http://localhost:8006/ready` (needs DB)
 - `POST http://localhost:8006/api/v1/auth/demo-login` with `admin@demo.quickcart.local` / `demo-password`
+- OpenAPI: http://localhost:8006/docs
 
-### 4. Tests
+### 5. Tests
 
 ```powershell
 cd backend
-pytest tests/test_m1_auth.py -q
+pytest tests/ -q
+```
+
+Optional M2 smoke (API must be running on 8006):
+
+```powershell
+python scripts/smoke_m2_order.py
 ```
 
 Requires migrated + seeded database.

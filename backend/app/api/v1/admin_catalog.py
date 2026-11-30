@@ -1,0 +1,221 @@
+"""Admin catalog and inventory (thin M2)."""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.dependencies import AuthContext, require_role
+from app.errors import http_error
+from app.db.session import get_db
+from app.models import Inventory, Product, ProductImage
+from app.models.enums import UserRole
+from app.schemas.catalog import ProductDetail, ProductListItem
+from app.services.audit import record_audit
+from app.services.inventory import adjust_inventory, available_quantity
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+class ProductCreateBody(BaseModel):
+    category_id: uuid.UUID
+    brand_id: uuid.UUID | None = None
+    name: str
+    slug: str | None = None
+    description: str | None = None
+    unit_label: str
+    mrp: Decimal
+    price: Decimal
+    is_trending: bool = False
+    image_url: str | None = None
+
+
+class ProductPatchBody(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    unit_label: str | None = None
+    mrp: Decimal | None = None
+    price: Decimal | None = None
+    is_active: bool | None = None
+    is_trending: bool | None = None
+    image_url: str | None = None
+
+
+class InventoryRow(BaseModel):
+    store_id: uuid.UUID
+    product_id: uuid.UUID
+    product_name: str
+    quantity_on_hand: int
+    reserved_quantity: int
+    available: int
+
+
+class InventoryAdjustBody(BaseModel):
+    store_id: uuid.UUID
+    product_id: uuid.UUID
+    quantity_delta: int = Field(...)
+    reason: str = Field(default="admin_adjust", max_length=128)
+
+
+@router.post("/products", response_model=ProductListItem, status_code=status.HTTP_201_CREATED)
+def admin_create_product(
+    body: ProductCreateBody,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+) -> ProductListItem:
+    slug = body.slug or body.name.lower().replace(" ", "-")
+    existing = db.query(Product).filter(Product.slug == slug).one_or_none()
+    if existing is not None:
+        raise http_error(status.HTTP_409_CONFLICT, "slug_exists", "Product slug already exists")
+
+    discount = Decimal("0")
+    if body.mrp > 0:
+        discount = ((body.mrp - body.price) / body.mrp * Decimal("100")).quantize(Decimal("0.01"))
+
+    product = Product(
+        category_id=body.category_id,
+        brand_id=body.brand_id,
+        name=body.name.strip(),
+        slug=slug,
+        description=body.description,
+        unit_label=body.unit_label,
+        mrp=body.mrp,
+        price=body.price,
+        discount_percent=discount,
+        is_active=True,
+        is_trending=body.is_trending,
+        image_url=body.image_url,
+    )
+    db.add(product)
+    db.flush()
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="admin.product.created",
+        entity_type="product",
+        entity_id=product.id,
+    )
+    db.commit()
+    db.refresh(product)
+    return ProductListItem(
+        id=product.id,
+        name=product.name,
+        slug=product.slug,
+        unit_label=product.unit_label,
+        mrp=product.mrp,
+        price=product.price,
+        discount_percent=product.discount_percent,
+        is_trending=product.is_trending,
+        image_url=product.image_url,
+        category_id=product.category_id,
+        brand_id=product.brand_id,
+    )
+
+
+@router.patch("/products/{product_id}", response_model=ProductListItem)
+def admin_patch_product(
+    product_id: uuid.UUID,
+    body: ProductPatchBody,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+) -> ProductListItem:
+    product = db.query(Product).filter(Product.id == product_id).one_or_none()
+    if product is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "product_not_found", "Product not found")
+
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(product, field, value)
+
+    if body.mrp is not None or body.price is not None:
+        mrp = product.mrp
+        price = product.price
+        if mrp > 0:
+            product.discount_percent = ((mrp - price) / mrp * Decimal("100")).quantize(Decimal("0.01"))
+
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="admin.product.updated",
+        entity_type="product",
+        entity_id=product.id,
+    )
+    db.commit()
+    db.refresh(product)
+    return ProductListItem(
+        id=product.id,
+        name=product.name,
+        slug=product.slug,
+        unit_label=product.unit_label,
+        mrp=product.mrp,
+        price=product.price,
+        discount_percent=product.discount_percent,
+        is_trending=product.is_trending,
+        image_url=product.image_url,
+        category_id=product.category_id,
+        brand_id=product.brand_id,
+    )
+
+
+@router.get("/inventory", response_model=list[InventoryRow])
+def admin_list_inventory(
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+    store_id: uuid.UUID | None = None,
+) -> list[InventoryRow]:
+    query = db.query(Inventory, Product).join(Product, Product.id == Inventory.product_id)
+    if store_id is not None:
+        query = query.filter(Inventory.store_id == store_id)
+    rows = query.order_by(Product.name).limit(500).all()
+    return [
+        InventoryRow(
+            store_id=inv.store_id,
+            product_id=inv.product_id,
+            product_name=product.name,
+            quantity_on_hand=inv.quantity_on_hand,
+            reserved_quantity=inv.reserved_quantity,
+            available=available_quantity(inv),
+        )
+        for inv, product in rows
+    ]
+
+
+@router.post("/inventory/adjust", response_model=InventoryRow)
+def admin_adjust(
+    body: InventoryAdjustBody,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_role(UserRole.ADMIN.value)),
+) -> InventoryRow:
+    try:
+        inv = adjust_inventory(
+            db,
+            store_id=body.store_id,
+            product_id=body.product_id,
+            quantity_delta=body.quantity_delta,
+            reason=body.reason,
+            actor_user_id=auth.user_id,
+        )
+    except ValueError:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "insufficient_stock", "Adjustment would make stock negative") from None
+
+    product = db.query(Product).filter(Product.id == body.product_id).one()
+    record_audit(
+        db,
+        actor_user_id=auth.user_id,
+        action="admin.inventory.adjusted",
+        entity_type="inventory",
+        details={"quantity_delta": body.quantity_delta, "product_id": str(body.product_id)},
+    )
+    db.commit()
+    db.refresh(inv)
+    return InventoryRow(
+        store_id=inv.store_id,
+        product_id=inv.product_id,
+        product_name=product.name,
+        quantity_on_hand=inv.quantity_on_hand,
+        reserved_quantity=inv.reserved_quantity,
+        available=available_quantity(inv),
+    )

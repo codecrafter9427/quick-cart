@@ -1,0 +1,212 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --surface: #e2e8f0;
+  --surface-hover: #cbd5e1;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-soft: #ccfbf1;
+  --lime: #84cc16;
+  --lime-soft: #ecfccb;
+
+  --ok: #059669;
+  --ok-soft: #d1fae5;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --info: #0d9488;
+  --info-soft: #ccfbf1;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+
+  --font-body: var(--font-sans, "Segoe UI"), "Helvetica Neue", sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button:disabled,
+.disabled-link {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-6xl space-y-6;
+  }
+
+  .page-eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)];
+  }
+
+  .page-title {
+    @apply mt-1 text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-3xl;
+  }
+
+  .page-desc {
+    @apply mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)];
+  }
+
+  .panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3.5 py-2 text-sm font-medium transition-colors;
+  }
+
+  .btn-primary {
+    @apply btn bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply btn border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--ink)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)];
+  }
+
+  .btn-ghost {
+    @apply btn text-[var(--accent)] hover:bg-[var(--accent-soft)];
+  }
+
+  .input {
+    @apply w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)];
+  }
+
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .label {
+    @apply block text-sm;
+  }
+
+  .label > span {
+    @apply text-[var(--muted)];
+  }
+
+  .label .input,
+  .label select.input {
+    @apply mt-1;
+  }
+
+  .table-wrap {
+    @apply overflow-x-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-elevated)] shadow-[var(--shadow-sm)];
+  }
+
+  .data-table {
+    @apply w-full min-w-[560px] border-collapse text-left text-sm;
+  }
+
+  .data-table thead {
+    @apply bg-[var(--surface)] text-[11px] uppercase tracking-[0.06em] text-[var(--muted)];
+  }
+
+  .data-table th {
+    @apply px-3 py-2.5 font-semibold;
+  }
+
+  .data-table td {
+    @apply border-t border-[var(--border)] px-3 py-2.5 align-middle;
+  }
+
+  .data-table tbody tr:hover {
+    background: color-mix(in srgb, var(--surface) 40%, transparent);
+  }
+
+  .data-table .mono {
+    font-family: var(--font-mono);
+    @apply text-xs tabular-nums;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide;
+  }
+
+  .badge-ok {
+    @apply badge bg-[var(--ok-soft)] text-[var(--ok)];
+  }
+
+  .badge-warn {
+    @apply badge bg-[var(--warn-soft)] text-[var(--warn)];
+  }
+
+  .badge-danger {
+    @apply badge bg-[var(--danger-soft)] text-[var(--danger)];
+  }
+
+  .badge-info {
+    @apply badge bg-[var(--info-soft)] text-[var(--info)];
+  }
+
+  .badge-neutral {
+    @apply badge bg-[var(--surface)] text-[var(--muted)];
+  }
+
+  .kpi-card {
+    @apply panel px-4 py-4;
+  }
+
+  .kpi-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)];
+  }
+
+  .kpi-value {
+    @apply mt-2 text-2xl font-semibold tabular-nums tracking-tight text-[var(--ink)];
+  }
+
+  .kpi-hint {
+    @apply mt-1 text-xs text-[var(--muted)];
+  }
+
+  .nav-link {
+    @apply rounded-[var(--radius-sm)] px-3 py-2 text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface)];
+  }
+
+  .nav-link-active {
+    @apply nav-link bg-[var(--accent-soft)] font-medium text-[var(--accent)];
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded bg-[var(--surface)];
+  }
+
+  .brand-mark {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-sm font-bold text-white;
+  }
+}

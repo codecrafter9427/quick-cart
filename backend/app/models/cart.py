@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import ForeignKey, Integer, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
@@ -29,6 +29,8 @@ class Cart(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         index=True,
     )
 
+    items: Mapped[list["CartItem"]] = relationship(back_populates="cart", cascade="all, delete-orphan")
+
 
 class CartItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "cart_items"
@@ -47,3 +49,5 @@ class CartItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         index=True,
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    cart: Mapped[Cart] = relationship(back_populates="items")

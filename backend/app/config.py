@@ -1,5 +1,6 @@
 """Application settings from environment (placeholders — see .env.example)."""
 
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,11 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3006"
     ai_provider: str = "demo"
     demo_otp_code: str = "123456"
+
+    min_order_amount: Decimal = Decimal("99")
+    free_delivery_threshold: Decimal = Decimal("399")
+    delivery_fee: Decimal = Decimal("29")
+    tax_rate: Decimal = Decimal("0.05")
 
 
 @lru_cache

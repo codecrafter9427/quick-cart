@@ -24,6 +24,16 @@ def client() -> TestClient:
 
 
 @pytest.fixture
+def customer_token(client: TestClient) -> str:
+    res = client.post(
+        "/api/v1/auth/demo-login",
+        json={"email": "customer@demo.quickcart.local", "password": "demo-password"},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["access_token"]
+
+
+@pytest.fixture
 def admin_token(client: TestClient) -> str:
     res = client.post(
         "/api/v1/auth/demo-login",
